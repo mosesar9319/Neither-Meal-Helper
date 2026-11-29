@@ -100,6 +100,9 @@ export interface Signup extends PublicSignup {
   email: string;
   note: string;
   createdAt: string;
+  /** Admins only: when an admin ticked "Reminded", and which admin. */
+  remindedAt?: string | null;
+  remindedBy?: string;
 }
 
 export interface SignupInput {
