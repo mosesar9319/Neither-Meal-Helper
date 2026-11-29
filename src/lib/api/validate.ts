@@ -84,9 +84,8 @@ export function normalizeSignupEdit(e: SignupEdit): SignupEdit {
     dish: clip(e.dish, LIMITS.dish),
     note: clip(e.note, LIMITS.note),
   };
-  // Name and cell phone are required, so the admins can contact every cook. The email is optional
-  // (used for the reminder); if given it must look like one.
-  if (!out.name || !out.phone || (out.email && !isEmail(out.email))) throw new ApiError('invalid', 'contact');
+  // Name, cell phone and email are required, so the admins can contact every cook.
+  if (!out.name || !out.phone || !isEmail(out.email)) throw new ApiError('invalid', 'contact');
   out.email = out.email.toLowerCase();
   return out;
 }

@@ -149,7 +149,11 @@ begin
   perform public.meal_admin_review(slug, 'approved', '');
   assert public.meal_get_public_board(slug)->'board'->>'status' = 'approved';
 
-  -- Name and phone are required; the email is optional but must look like one if given.
+  -- Name, phone and a valid email are required.
+  begin
+    perform public.meal_sign_up(slug, contact || '{"email":""}');
+    raise exception 'expected invalid';
+  exception when raise_exception then assert sqlerrm = 'invalid', sqlerrm; end;
   begin
     perform public.meal_sign_up(slug, contact || '{"email":"not-an-email"}');
     raise exception 'expected invalid';
@@ -164,13 +168,11 @@ begin
   exception when raise_exception then assert sqlerrm = 'invalid', sqlerrm; end;
   edit := public.meal_sign_up(slug, contact || '{"email":" Rivka@Example.com "}')->>'editToken';
   assert public.meal_get_my_signup(edit)->'signup'->>'email' = 'rivka@example.com';
-  -- A cook can't remove their phone later, but may remove their email.
+  -- A cook can't remove their phone or email later.
   begin
     perform public.meal_update_my_signup(edit, '{"name":"Rivka","dish":"Soup"}'::jsonb);
     raise exception 'expected invalid';
   exception when raise_exception then assert sqlerrm = 'invalid', sqlerrm; end;
-  perform public.meal_update_my_signup(edit, '{"name":"Rivka","phone":"052","dish":"Soup"}'::jsonb);
-  assert public.meal_get_my_signup(edit)->'signup'->>'email' = '';
 
   -- Managing admins: add, can't remove yourself, can remove others.
   perform public.meal_admin_add('  New@Example.com ');
