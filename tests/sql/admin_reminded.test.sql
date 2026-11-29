@@ -17,7 +17,7 @@ begin
     'slots', '["dinner"]'::jsonb, 'perSlot', 1, 'blockedDates', '[]'::jsonb, 'details', '{}'::jsonb,
     'private', '{"address":"","instructions":"","phone":"","organizerEmail":""}'::jsonb));
   perform public.test_approve(r->>'slug');
-  s := public.meal_sign_up(r->>'slug', '{"name":"Ruth","date":"x","slot":"dinner"}'::jsonb || jsonb_build_object('date', current_date));
+  s := public.meal_sign_up(r->>'slug', '{"name":"Ruth","phone":"050","email":"ruth@example.com","date":"x","slot":"dinner"}'::jsonb || jsonb_build_object('date', current_date));
   perform set_config('test.rm_slug', r->>'slug', false);
   perform set_config('test.rm_tok', r->>'manageToken', false);
   perform set_config('test.rm_edit', s->>'editToken', false);
