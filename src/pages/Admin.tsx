@@ -343,6 +343,60 @@ function SignupActions({ board, s, list, onChanged }: { board: BoardShape; s: Si
   );
 }
 
+/** "מתוזכרת / Reminded": an admin ticks it after reminding the cook, so the other admins know. */
+function RemindedCheck({ s, onChanged }: { s: Signup; onChanged: () => void }) {
+  const { t, f, lang } = useI18n();
+  const toast = useToast();
+  const [checked, setChecked] = useState(!!s.remindedAt);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => setChecked(!!s.remindedAt), [s.remindedAt]);
+  const when = s.remindedAt ? new Date(s.remindedAt) : null;
+  const time =
+    when &&
+    new Intl.DateTimeFormat(lang === 'he' ? 'he-IL' : 'en-GB', {
+      hour: '2-digit',
+      minute: '2-digit',
+      ...(when.toDateString() === new Date().toDateString() ? {} : { day: 'numeric', month: 'short' }),
+    }).format(when);
+  const who = (s.remindedBy ?? '').split('@')[0];
+  return (
+    <label
+      className={cx(
+        'inline-flex cursor-pointer items-center gap-2 rounded-full border px-3 py-1.5 text-sm font-medium transition-colors',
+        checked ? 'border-accent/40 bg-accent-soft text-accent' : 'border-line bg-surface hover:bg-surface-2',
+        busy && 'opacity-60',
+      )}
+    >
+      <input
+        type="checkbox"
+        className="size-4 accent-[var(--color-accent)]"
+        checked={checked}
+        disabled={busy}
+        onChange={async (e) => {
+          const next = e.target.checked;
+          setChecked(next);
+          setBusy(true);
+          try {
+            await api.admin.setReminded(s.id, next);
+            onChanged();
+          } catch {
+            setChecked(!next);
+            toast(t.error, 'error');
+          } finally {
+            setBusy(false);
+          }
+        }}
+      />
+      {t.reminded}
+      {checked && when && (
+        <span className="font-normal text-muted" dir="auto">
+          {f('remindedMeta', { who, time: time ?? '' })}
+        </span>
+      )}
+    </label>
+  );
+}
+
 /** Name, phone and email of a cook, each tappable. */
 function CookContact({ s }: { s: Signup }) {
   return (
@@ -430,6 +484,9 @@ function SignupsSection({ r, onChanged }: { r: AdminRequest; onChanged: () => vo
                     )}
                     <CookContact s={s} />
                     {s.dish && <p className="text-sm text-muted">{s.dish}</p>}
+                    <div className="mt-2">
+                      <RemindedCheck s={s} onChanged={() => void load()} />
+                    </div>
                   </div>
                   <SignupActions board={r} s={s} list={list} onChanged={changed} />
                 </li>
@@ -704,6 +761,8 @@ function AllMeals() {
   );
   const byDate = new Map<string, AdminMeal[]>();
   for (const m of shown) byDate.set(m.date, [...(byDate.get(m.date) ?? []), m]);
+  const todays = (list ?? []).filter((m) => m.date === today);
+  const todaysDone = todays.filter((m) => m.remindedAt).length;
 
   return (
     <div className="space-y-5">
@@ -714,6 +773,11 @@ function AllMeals() {
         </div>
         <Switch checked={includePast} onChange={setIncludePast} label={t.showPastMeals} />
         {list && <p className="text-sm text-muted">{f('mealsCount', { n: shown.length })}</p>}
+        {todays.length > 0 && (
+          <p className={cx('text-sm font-medium', todaysDone < todays.length ? 'text-warn' : 'text-accent')}>
+            {f('todayReminded', { done: todaysDone, total: todays.length })}
+          </p>
+        )}
       </Card>
 
       {error ? (
@@ -732,7 +796,14 @@ function AllMeals() {
             </h2>
             <Card as="div" className="divide-y divide-line px-4 sm:px-5">
               {meals.map((m) => (
-                <div key={m.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3">
+                <div
+                  key={m.id}
+                  className={cx(
+                    'flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3',
+                    // Today's meals that nobody has reminded yet stand out.
+                    date === today && !m.remindedAt && '-mx-4 bg-warn-soft/60 px-4 sm:-mx-5 sm:px-5',
+                  )}
+                >
                   <div className="min-w-0 space-y-0.5">
                     <p className="flex flex-wrap items-center gap-2">
                       <Badge tone="neutral">{SLOT_LABELS[lang][m.slot]}</Badge>
@@ -740,9 +811,13 @@ function AllMeals() {
                         {f('familyLabel', { name: m.board.familyName })}
                       </Link>
                       {offSchedule(m.board, m) && <Badge tone="warn">{t.outsideSchedule}</Badge>}
+                      {date === today && !m.remindedAt && <Badge tone="warn">{t.notRemindedYet}</Badge>}
                     </p>
                     <CookContact s={m} />
                     {m.dish && <p className="text-sm text-muted">{m.dish}</p>}
+                    <div className="pt-1.5">
+                      <RemindedCheck s={m} onChanged={load} />
+                    </div>
                   </div>
                   <SignupActions board={m.board} s={m} list={(list ?? []).filter((x) => x.board.slug === m.board.slug)} onChanged={load} />
                 </div>

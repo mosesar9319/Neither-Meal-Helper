@@ -74,6 +74,8 @@ export interface AdminApi {
   listMeals(includePast: boolean): Promise<AdminMeal[]>;
   /** Changes anything on a board (its status stays). No email is sent. */
   updateBoard(slug: string, input: BoardInput): Promise<void>;
+  /** Ticks or unticks "Reminded" on a meal (records which admin and when). No email is sent. */
+  setReminded(id: string, reminded: boolean): Promise<void>;
   /** Fixes a cook's details (name, phone, email, dish, note). No email is sent. */
   updateSignup(id: string, edit: SignupEdit): Promise<void>;
   /** Changes a board's dates and open/closed days (only those parts of the input are used). No email is sent. */

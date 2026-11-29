@@ -27,6 +27,17 @@ Live site: **https://neighborly-meal-circle.netlify.app**
   `meal_admin_remove_signup`; admin-only, not callable by visitors) is **applied live**. Tests:
   `tests/sql/admin_signups.test.sql`, `tests/localApi.test.ts`.
 
+## "מתוזכרת / Reminded" checkbox for admins (2026-11-29)
+
+- Every meal on `/admin` (in "כל הארוחות" and each board's "הרשמות") has a "מתוזכרת / Reminded" checkbox. The
+  admin who reminds a cook (usually the morning of the meal) ticks it; other admins see who ticked it and when.
+  It can be unticked. Moving a meal to another day clears it. Admins only (cooks and organizers never see it), no emails.
+- In "כל הארוחות", today's meals not yet ticked are highlighted ("עדיין לא תוזכרה"), with a count at the top
+  ("היום: X מתוך Y תוזכרו").
+- Migration `20261129000000_admin_reminded.sql` (columns `reminded_at`/`reminded_by`, `meal_admin_set_reminded`,
+  admin lists include them via `meal_private.admin_signup_json`) is **applied live**.
+  Tests: `tests/sql/admin_reminded.test.sql`, `tests/localApi.test.ts`.
+
 ## Cooks don't need to sign in (2026-11-24, urgent fix)
 
 - After the first real board was shared on WhatsApp, almost nobody could sign up: the board asked cooks to

@@ -174,6 +174,25 @@ describe('local demo API', () => {
     expect(await code(localApi.admin.updateSignup(r.signupId, { name: '', phone: '1', email: 'a@example.com', dish: '', note: '' }))).toBe('invalid');
   });
 
+  it('lets admins tick "Reminded", and a move clears it', async () => {
+    const { slug } = await localApi.createBoard(input());
+    await localApi.admin.review(slug, 'approved', '');
+    const r = await localApi.signUp(slug, { ...contact, date: start, slot: 'dinner' });
+
+    await localApi.admin.setReminded(r.signupId, true);
+    let s = (await localApi.admin.listMeals(false))[0];
+    expect(s.remindedAt).toBeTruthy();
+    expect(s.remindedBy).toBe('demo-admin@example.com');
+
+    await localApi.admin.setReminded(r.signupId, false);
+    s = (await localApi.admin.listMeals(false))[0];
+    expect(s.remindedAt).toBeNull();
+
+    await localApi.admin.setReminded(r.signupId, true);
+    await localApi.admin.moveSignup(r.signupId, addDays(start, 1), 'dinner', false);
+    expect((await localApi.admin.listSignups(slug))[0].remindedAt).toBeNull();
+  });
+
   it('rejects bad boards', async () => {
     expect(await code(localApi.createBoard({ ...input(), familyName: ' ' }))).toBe('invalid');
     expect(await code(localApi.createBoard({ ...input(), endDate: addDays(start, -1) }))).toBe('invalid');

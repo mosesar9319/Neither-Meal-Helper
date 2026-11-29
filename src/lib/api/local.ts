@@ -348,6 +348,9 @@ export const localApi: Api = {
       if (!force && taken >= b.perSlot) throw new ApiError('slot_full');
       s.date = date;
       s.slot = slot;
+      // A new day needs a new reminder.
+      s.remindedAt = null;
+      s.remindedBy = '';
       save(db);
     },
     async removeSignup(id) {
@@ -384,6 +387,14 @@ export const localApi: Api = {
         details: c.details,
       };
       row.private = c.private;
+      save(db);
+    },
+    async setReminded(id, reminded) {
+      const db = load();
+      const s = db.boards.flatMap((r) => r.signups).find((x) => x.id === id);
+      if (!s) throw new ApiError('not_found');
+      s.remindedAt = reminded ? now() : null;
+      s.remindedBy = reminded ? DEMO_ADMIN : '';
       save(db);
     },
     async updateSignup(id, edit) {
