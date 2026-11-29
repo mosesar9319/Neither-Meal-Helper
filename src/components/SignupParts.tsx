@@ -130,7 +130,7 @@ export function SignupFields({
           <TextInput id={`${id}-phone`} type="tel" value={value.phone} maxLength={LIMITS.phone} autoComplete="tel" invalid={!!errors.phone} onChange={(e) => set({ phone: e.target.value })} required />
         </Field>
       </div>
-      <Field id={`${id}-email`} label={forAdmin ? t.email : t.yourEmail} hint={forAdmin ? undefined : t.yourEmailHint} error={errors.email}>
+      <Field id={`${id}-email`} label={forAdmin ? t.email : t.yourEmail} hint={forAdmin ? undefined : t.yourEmailHint} error={errors.email} optional>
         <TextInput
           id={`${id}-email`}
           type="email"
@@ -139,7 +139,6 @@ export function SignupFields({
           autoComplete="email"
           invalid={!!errors.email}
           onChange={(e) => set({ email: e.target.value })}
-          required
         />
       </Field>
       <Field id={`${id}-note`} label={forAdmin ? t.cookNote : t.noteToFamily} optional>
@@ -155,11 +154,10 @@ export function useSignupForm(initial: SignupEdit) {
   const [errors, setErrors] = useState<Partial<Record<'name' | 'phone' | 'email', string>>>({});
   const validate = () => {
     const e: typeof errors = {};
-    // Name, cell phone and email are required, so the admins can contact every cook.
+    // Name and cell phone are required. The email is optional; if given it must look like one.
     if (!value.name.trim()) e.name = t.required;
     if (!value.phone.trim()) e.phone = t.required;
-    if (!value.email.trim()) e.email = t.required;
-    else if (!isEmail(value.email)) e.email = t.invalidEmail;
+    if (value.email.trim() && !isEmail(value.email)) e.email = t.invalidEmail;
     setErrors(e);
     return Object.keys(e).length === 0;
   };

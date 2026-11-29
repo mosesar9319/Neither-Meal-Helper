@@ -27,14 +27,14 @@ Live site: **https://neighborly-meal-circle.netlify.app**
   `meal_admin_remove_signup`; admin-only, not callable by visitors) is **applied live**. Tests:
   `tests/sql/admin_signups.test.sql`, `tests/localApi.test.ts`.
 
-## Cooks give name, cell phone and email (2026-11-29)
+## Cooks give name and cell phone (2026-11-29)
 
-- Owner's request: signing up to cook requires **name, cell phone and email**, typed in the form. Still **no
-  sign-in** (no Google, no emailed link). The dish and the note stay optional. The phone is seen only by the
-  organizers and the admins.
-- Migration `20261129010000_cook_phone_email_required.sql` (stricter `meal_private.validate_contact`) is applied
-  live **when this PR merges** (not before: the older form allowed an empty phone, and those neighbors would get
-  an error). Older sign-ups saved without a phone or email stay as they are.
+- Owner's request: signing up to cook requires **name and cell phone**, typed in the form. The **email is
+  optional** (if given it must be valid; it gets the evening-before reminder). Still **no sign-in** (no Google,
+  no emailed link). The dish and the note stay optional. The phone is seen only by the organizers and the admins.
+- Migration `20261129010000_cook_phone_required.sql` (stricter `meal_private.validate_contact`) is applied live
+  **when this PR merges** (not before: the older form allowed an empty phone, and those neighbors would get an
+  error). Older sign-ups saved without a phone stay as they are.
 
 ## "מתוזכרת / Reminded" checkbox for admins (2026-11-29)
 
