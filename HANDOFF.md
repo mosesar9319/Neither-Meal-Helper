@@ -32,9 +32,9 @@ Live site: **https://neighborly-meal-circle.netlify.app**
 - Owner's request: signing up to cook requires **name, cell phone and email**, typed in the form. Still **no
   sign-in** (no Google, no emailed link). The dish and the note stay optional. The phone is seen only by the
   organizers and the admins.
-- Migration `20261129010000_cook_phone_email_required.sql` (stricter `meal_private.validate_contact`) is applied
-  live **when this PR merges** (not before: the older form allowed an empty phone, and those neighbors would get
-  an error). Older sign-ups saved without a phone or email stay as they are.
+- Migration `20261129010000_cook_phone_email_required.sql` (stricter `meal_private.validate_contact`) is
+  **applied live** (2026-11-30, right after PR #10's form went live). Older sign-ups saved without a phone or
+  email stay as they are.
 
 ## "מתוזכרת / Reminded" checkbox for admins (2026-11-29)
 
