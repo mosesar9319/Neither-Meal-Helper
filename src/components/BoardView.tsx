@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { AlertTriangle, CalendarDays, Clock, List, Plus, Users, UtensilsCrossed } from 'lucide-react';
 import { formatDate, parseISO } from '../lib/dates';
 import { DIETARY_LABELS, EXTRA_LABELS, KASHRUT_LABELS, MEALTYPE_LABELS, SLOT_LABELS, useI18n } from '../lib/i18n';
@@ -164,10 +164,9 @@ function defaultView(): 'list' | 'calendar' {
 export function BoardDays({ board, days, onTake, compact }: { board: Board; days: DaySlots<PublicSignup>[]; onTake?: TakeHandler; compact?: boolean }) {
   const { t, lang } = useI18n();
   const [view, setView] = useState<'list' | 'calendar'>(compact ? 'list' : defaultView);
-  const [showPast, setShowPast] = useState(false);
   const [openDay, setOpenDay] = useState<DaySlots | null>(null);
-  const pastCount = days.filter((d) => d.past).length;
-  const visible = useMemo(() => (showPast ? days : days.filter((d) => !d.past)), [days, showPast]);
+  // Every day stays in its place, past days too (faded, and they can't be taken). Owner's request.
+  const visible = days;
 
   const pick = (v: 'list' | 'calendar') => {
     setView(v);
@@ -200,11 +199,6 @@ export function BoardDays({ board, days, onTake, compact }: { board: Board; days
               </button>
             ))}
           </div>
-          {pastCount > 0 && (
-            <button type="button" onClick={() => setShowPast(!showPast)} className="text-sm text-muted underline underline-offset-4 hover:text-ink">
-              {showPast ? t.hidePast : t.showPast}
-            </button>
-          )}
         </div>
       )}
 

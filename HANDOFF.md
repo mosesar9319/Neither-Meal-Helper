@@ -27,6 +27,12 @@ Live site: **https://neighborly-meal-circle.netlify.app**
   `meal_admin_remove_signup`; admin-only, not callable by visitors) is **applied live**. Tests:
   `tests/sql/admin_signups.test.sql`, `tests/localApi.test.ts`.
 
+## Past days stay visible (2026-11-30)
+
+- Owner's request: days that have passed stay on the meal board in their place (faded, can't be taken), with who
+  cooked. The "show past days" button is gone. In "כל הארוחות" on `/admin`, past meals also stay in the list
+  (faded); the "show past meals" switch is gone. No database change.
+
 ## Cooks give name, cell phone and email (2026-11-29)
 
 - Owner's request: signing up to cook requires **name, cell phone and email**, typed in the form. Still **no

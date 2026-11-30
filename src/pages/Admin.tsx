@@ -14,7 +14,6 @@ import {
   Segmented,
   Select,
   Spinner,
-  Switch,
   TextArea,
   TextInput,
   buttonClass,
@@ -737,18 +736,18 @@ function RequestList({ status, onCount }: { status: BoardStatus; onCount: (n: nu
 
 function AllMeals() {
   const { t, f, lang } = useI18n();
-  const [includePast, setIncludePast] = useState(false);
   const [query, setQuery] = useState('');
   const [list, setList] = useState<AdminMeal[] | null>(null);
   const [error, setError] = useState(false);
   const load = useCallback(async () => {
     try {
-      setList(await api.admin.listMeals(includePast));
+      // Past meals stay in the list too (owner's request), faded.
+      setList(await api.admin.listMeals(true));
       setError(false);
     } catch {
       setError(true);
     }
-  }, [includePast]);
+  }, []);
   useEffect(() => {
     void load();
   }, [load]);
@@ -771,7 +770,6 @@ function AllMeals() {
           <Search className="pointer-events-none absolute start-3.5 top-1/2 size-4 -translate-y-1/2 text-muted" aria-hidden />
           <TextInput type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t.mealsSearch} aria-label={t.mealsSearch} className="ps-10" />
         </div>
-        <Switch checked={includePast} onChange={setIncludePast} label={t.showPastMeals} />
         {list && <p className="text-sm text-muted">{f('mealsCount', { n: shown.length })}</p>}
         {todays.length > 0 && (
           <p className={cx('text-sm font-medium', todaysDone < todays.length ? 'text-warn' : 'text-accent')}>
@@ -800,6 +798,7 @@ function AllMeals() {
                   key={m.id}
                   className={cx(
                     'flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3',
+                    date < today && 'opacity-60',
                     // Today's meals that nobody has reminded yet stand out.
                     date === today && !m.remindedAt && '-mx-4 bg-warn-soft/60 px-4 sm:-mx-5 sm:px-5',
                   )}
