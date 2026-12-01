@@ -158,11 +158,11 @@ begin
   s1 := public.meal_create_board(jsonb_build_object(
     'familyName', 'A', 'startDate', current_date + 1, 'endDate', current_date + 2,
     'slots', '["dinner"]'::jsonb, 'perSlot', 1, 'blockedDates', '[]'::jsonb, 'details', '{}'::jsonb,
-    'private', '{"address":"","instructions":"","phone":"","organizerEmail":"Dana_Levi@Example.com"}'::jsonb))->>'slug';
+    'private', '{"address":"בניין 64, קומה 1, דירה 1","instructions":"","phone":"050","organizerEmail":"Dana_Levi@Example.com"}'::jsonb))->>'slug';
   s2 := public.meal_create_board(jsonb_build_object(
     'familyName', 'B', 'startDate', current_date + 1, 'endDate', current_date + 2,
     'slots', '["dinner"]'::jsonb, 'perSlot', 1, 'blockedDates', '[]'::jsonb, 'details', '{}'::jsonb,
-    'private', '{"address":"","instructions":"","phone":"","organizerEmail":"danaxlevi@example.com"}'::jsonb))->>'slug';
+    'private', '{"address":"בניין 64, קומה 1, דירה 1","instructions":"","phone":"050","organizerEmail":"danaxlevi@example.com"}'::jsonb))->>'slug';
   select id into b1 from public.meal_boards where slug = s1;
   select id into b2 from public.meal_boards where slug = s2;
   -- Case-insensitive exact match.
@@ -181,3 +181,26 @@ do $$ begin
   exception when insufficient_privilege then null;
   end;
 end $$;
+
+-- A new request needs its delivery address and a phone.
+reset role;
+set role authenticated;
+set request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000f2"}';
+do $$
+declare board jsonb := jsonb_build_object(
+  'familyName', 'NoAddr', 'startDate', current_date + 1, 'endDate', current_date + 3,
+  'slots', '["dinner"]'::jsonb, 'perSlot', 1, 'blockedDates', '[]'::jsonb, 'details', '{}'::jsonb,
+  'private', '{"address":"בניין 64, קומה 1, דירה 1","instructions":"","phone":"050","organizerEmail":""}'::jsonb);
+begin
+  begin
+    perform public.meal_create_board(jsonb_set(board, '{private,address}', '""'));
+    raise exception 'expected invalid (no address)';
+  exception when raise_exception then assert sqlerrm = 'invalid', sqlerrm; end;
+  begin
+    perform public.meal_create_board(jsonb_set(board, '{private,phone}', '" "'));
+    raise exception 'expected invalid (no phone)';
+  exception when raise_exception then assert sqlerrm = 'invalid', sqlerrm; end;
+  assert public.meal_create_board(board)->>'slug' is not null;
+  raise notice 'REQUEST NEEDS ADDRESS AND PHONE TESTS PASSED';
+end $$;
+reset role;

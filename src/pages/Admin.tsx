@@ -94,7 +94,7 @@ function EditBoardDialog({ r, onClose, onSaved }: { r: AdminRequest; onClose: ()
     { title: t.stepFamily, body: <FamilySection value={draft} onChange={change} errors={errors} forAdmin /> },
     { title: t.stepFood, body: <FoodSection value={draft} onChange={change} /> },
     { title: t.stepSchedule, body: <ScheduleSection value={draft} onChange={change} errors={errors} /> },
-    { title: t.stepPrivate, body: <PrivateSection value={draft} onChange={change} /> },
+    { title: t.stepPrivate, body: <PrivateSection value={draft} onChange={change} errors={errors} /> },
   ];
 
   return (

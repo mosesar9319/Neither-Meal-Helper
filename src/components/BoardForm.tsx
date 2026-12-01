@@ -19,10 +19,22 @@ import { BUILDINGS, formatAddress, isListedBuilding, parseAddress, type AddressP
 const OTHER = '__other__';
 import { ChipToggle, Field, NumberStepper, Segmented, Select, Switch, TextArea, TextInput } from './ui';
 
-export type Errors = Partial<Record<'familyName' | 'dates' | 'slots', string>>;
+export type Errors = Partial<Record<'familyName' | 'dates' | 'slots' | 'building' | 'floor' | 'apartment' | 'phone', string>>;
 
-export function validateBoard(v: BoardInput, t: Dict, fields: (keyof Errors)[] = ['familyName', 'dates', 'slots']): Errors {
+/** The delivery details a request can't be sent without (owner's request, 2026-12-01). */
+export const DELIVERY_FIELDS: (keyof Errors)[] = ['building', 'floor', 'apartment', 'phone'];
+
+export function validateBoard(
+  v: BoardInput,
+  t: Dict,
+  fields: (keyof Errors)[] = ['familyName', 'dates', 'slots', ...DELIVERY_FIELDS],
+): Errors {
   const e: Errors = {};
+  const addr = parseAddress(v.private.address);
+  if (fields.includes('building') && !addr?.building.trim()) e.building = t.required;
+  if (fields.includes('floor') && !addr?.floor.trim()) e.floor = t.required;
+  if (fields.includes('apartment') && !addr?.apartment.trim()) e.apartment = t.required;
+  if (fields.includes('phone') && !v.private.phone.trim()) e.phone = t.required;
   if (fields.includes('familyName') && !v.familyName.trim()) e.familyName = t.required;
   if (fields.includes('dates')) {
     if (!v.startDate || !v.endDate) e.dates = t.required;
@@ -302,7 +314,7 @@ export function ScheduleSection({
 }
 
 /** Delivery address: one of the neighborhood's buildings, then the floor and apartment typed in. */
-function AddressFields({ address, onChange }: { address: string; onChange: (address: string) => void }) {
+function AddressFields({ address, onChange, errors }: { address: string; onChange: (address: string) => void; errors?: Errors }) {
   const { t, f } = useI18n();
   const id = useId();
   // An address saved before the building list can't be split into fields; it's shown until a building is chosen.
@@ -325,6 +337,7 @@ function AddressFields({ address, onChange }: { address: string; onChange: (addr
           </label>
           <Select
             id={`${id}-b`}
+            aria-invalid={!!errors?.building && !other ? true : undefined}
             value={other ? OTHER : parts.building}
             onChange={(e) => {
               const v = e.target.value;
@@ -340,18 +353,21 @@ function AddressFields({ address, onChange }: { address: string; onChange: (addr
             ))}
             <option value={OTHER}>{t.otherBuilding}</option>
           </Select>
+          {errors?.building && !other && <p className="mt-1 text-sm text-danger">{errors.building}</p>}
         </div>
         <div>
           <label htmlFor={`${id}-f`} className="mb-1 block text-[13px] text-muted">
             {t.floor}
           </label>
-          <TextInput id={`${id}-f`} value={parts.floor} maxLength={20} inputMode="numeric" onChange={(e) => set({ floor: e.target.value })} />
+          <TextInput id={`${id}-f`} value={parts.floor} maxLength={20} inputMode="numeric" invalid={!!errors?.floor} onChange={(e) => set({ floor: e.target.value })} />
+          {errors?.floor && <p className="mt-1 text-sm text-danger">{errors.floor}</p>}
         </div>
         <div>
           <label htmlFor={`${id}-a`} className="mb-1 block text-[13px] text-muted">
             {t.apartment}
           </label>
-          <TextInput id={`${id}-a`} value={parts.apartment} maxLength={20} inputMode="numeric" onChange={(e) => set({ apartment: e.target.value })} />
+          <TextInput id={`${id}-a`} value={parts.apartment} maxLength={20} inputMode="numeric" invalid={!!errors?.apartment} onChange={(e) => set({ apartment: e.target.value })} />
+          {errors?.apartment && <p className="mt-1 text-sm text-danger">{errors.apartment}</p>}
         </div>
       </div>
       {other && (
@@ -359,7 +375,8 @@ function AddressFields({ address, onChange }: { address: string; onChange: (addr
           <label htmlFor={`${id}-ob`} className="mb-1 block text-[13px] text-muted">
             {t.buildingNumber}
           </label>
-          <TextInput id={`${id}-ob`} value={parts.building} maxLength={30} autoFocus onChange={(e) => set({ building: e.target.value })} />
+          <TextInput id={`${id}-ob`} value={parts.building} maxLength={30} autoFocus invalid={!!errors?.building} onChange={(e) => set({ building: e.target.value })} />
+          {errors?.building && <p className="mt-1 text-sm text-danger">{errors.building}</p>}
         </div>
       )}
       {old && !parts.building && <p className="text-[13px] text-muted">{f('oldAddress', { address: old })}</p>}
@@ -367,7 +384,7 @@ function AddressFields({ address, onChange }: { address: string; onChange: (addr
   );
 }
 
-export function PrivateSection({ value, onChange }: SectionProps) {
+export function PrivateSection({ value, onChange, errors }: SectionProps) {
   const { t } = useI18n();
   const id = useId();
   const p = value.private;
@@ -377,12 +394,12 @@ export function PrivateSection({ value, onChange }: SectionProps) {
       <p className="flex items-center gap-2 text-sm font-medium text-primary">
         <Lock className="size-4" aria-hidden /> {t.privateNote}
       </p>
-      <AddressFields address={p.address} onChange={(address) => setP({ address })} />
+      <AddressFields address={p.address} onChange={(address) => setP({ address })} errors={errors} />
       <Field id={`${id}-ins`} label={t.instructions} hint={t.instructionsHint} optional>
         <TextArea id={`${id}-ins`} value={p.instructions} maxLength={LIMITS.longText} onChange={(e) => setP({ instructions: e.target.value })} />
       </Field>
-      <Field id={`${id}-ph`} label={t.contactPhone} optional>
-        <TextInput id={`${id}-ph`} type="tel" value={p.phone} maxLength={LIMITS.phone} autoComplete="tel" onChange={(e) => setP({ phone: e.target.value })} />
+      <Field id={`${id}-ph`} label={t.contactPhone} error={errors?.phone}>
+        <TextInput id={`${id}-ph`} type="tel" value={p.phone} maxLength={LIMITS.phone} autoComplete="tel" invalid={!!errors?.phone} onChange={(e) => setP({ phone: e.target.value })} required />
       </Field>
     </div>
   );

@@ -13,7 +13,7 @@ begin
     perform public.meal_create_board(jsonb_build_object(
       'familyName', 'Anon', 'startDate', current_date + 1, 'endDate', current_date + 3,
       'slots', '["dinner"]'::jsonb, 'perSlot', 1, 'blockedDates', '[]'::jsonb, 'details', '{}'::jsonb,
-      'private', '{"address":"","instructions":"","phone":"","organizerEmail":""}'::jsonb));
+      'private', '{"address":"בניין 64, קומה 1, דירה 1","instructions":"","phone":"050","organizerEmail":""}'::jsonb));
     raise exception 'expected signin_required';
   exception when raise_exception then assert sqlerrm = 'signin_required', sqlerrm; end;
   begin
@@ -36,7 +36,7 @@ begin
   r := public.meal_create_board(jsonb_build_object(
     'familyName', 'Legacy', 'startDate', current_date + 1, 'endDate', current_date + 3,
     'slots', '["dinner"]'::jsonb, 'perSlot', 1, 'blockedDates', '[]'::jsonb, 'details', '{}'::jsonb,
-    'private', '{"address":"","instructions":"","phone":"","organizerEmail":""}'::jsonb));
+    'private', '{"address":"בניין 64, קומה 1, דירה 1","instructions":"","phone":"050","organizerEmail":""}'::jsonb));
   perform set_config('test.anon_slug', r->>'slug', false);
   perform set_config('test.anon_tok', r->>'manageToken', false);
 end $$;
@@ -53,7 +53,7 @@ begin
   r := public.meal_create_board(jsonb_build_object(
     'familyName', 'Mine', 'startDate', current_date + 1, 'endDate', current_date + 3,
     'slots', '["dinner"]'::jsonb, 'perSlot', 2, 'blockedDates', '[]'::jsonb, 'details', '{}'::jsonb,
-    'private', '{"address":"","instructions":"","phone":"","organizerEmail":"dana@example.com"}'::jsonb));
+    'private', '{"address":"בניין 64, קומה 1, דירה 1","instructions":"","phone":"050","organizerEmail":"dana@example.com"}'::jsonb));
   a := public.meal_my_activity();
   assert jsonb_array_length(a->'boards') = 1, a::text;
   assert a->'boards'->0->>'familyName' = 'Mine';
@@ -100,7 +100,7 @@ set role authenticated;
 select set_config('test.anon_slug', public.meal_create_board(jsonb_build_object(
   'familyName', 'AnonCook', 'startDate', current_date + 1, 'endDate', current_date + 3,
   'slots', '["dinner"]'::jsonb, 'perSlot', 1, 'blockedDates', '[]'::jsonb, 'details', '{}'::jsonb,
-  'private', '{"address":"","instructions":"","phone":"","organizerEmail":""}'::jsonb))->>'slug', false);
+  'private', '{"address":"בניין 64, קומה 1, דירה 1","instructions":"","phone":"050","organizerEmail":""}'::jsonb))->>'slug', false);
 reset role;
 select public.test_approve(current_setting('test.anon_slug'));
 set request.jwt.claims = '';

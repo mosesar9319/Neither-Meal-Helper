@@ -33,7 +33,11 @@ Live site: **https://neighborly-meal-circle.netlify.app**
   chosen from the neighborhood's 7 buildings** (64, 66, 66 א, 68, 68 א, 70, 70 א; list in `src/lib/address.ts`),
   or **"אחר" (other)** with the building number typed in, plus a typed **floor** and **apartment**. It's saved in the existing `address` field as one line, e.g.
   "בניין 66 א, קומה 3, דירה 12", and read back into the fields when editing. An address saved before this shows
-  as a note until a building is chosen. No database change. Tests: `tests/address.test.ts`.
+  as a note until a building is chosen. Tests: `tests/address.test.ts`.
+- **A request can't be sent without building, floor, apartment and the delivery phone** (owner's request): the
+  form marks each missing one "שדה חובה" (also when an organizer or admin edits). The server refuses a new request
+  with an empty address or phone: migration `20261201000000_request_needs_address_phone.sql` (`meal_create_board`),
+  **applied live when PR #11 merges** (not before: the older live form allows them empty).
 
 ## Past days stay visible (2026-11-30)
 
