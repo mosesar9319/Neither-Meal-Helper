@@ -22,12 +22,13 @@ function initialInput(): BoardInput {
     endDate: addDays(start, 13),
     slots: ['dinner'],
     perSlot: 1,
-    details: defaultDetails(),
+    // The delivery hours start empty: the family chooses them before moving on.
+    details: { ...defaultDetails(), deliveryFrom: '', deliveryTo: '' },
     private: { address: '', instructions: '', phone: '', organizerEmail: '' },
   };
 }
 
-const STEP_FIELDS: (keyof Errors)[][] = [['familyName'], [], ['dates', 'slots'], DELIVERY_FIELDS];
+const STEP_FIELDS: (keyof Errors)[][] = [['familyName'], [], ['dates', 'slots', 'delivery'], DELIVERY_FIELDS];
 
 export function NewBoard() {
   const { t, f, lang } = useI18n();
@@ -78,7 +79,7 @@ export function NewBoard() {
     const e = validateBoard(value, t);
     if (Object.keys(e).length) {
       setErrors(e);
-      setStep(e.familyName ? 0 : e.dates || e.slots ? 2 : 3);
+      setStep(e.familyName ? 0 : e.dates || e.slots || e.delivery ? 2 : 3);
       return;
     }
     setBusy(true);

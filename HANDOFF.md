@@ -27,6 +27,12 @@ Live site: **https://neighborly-meal-circle.netlify.app**
   `meal_admin_remove_signup`; admin-only, not callable by visitors) is **applied live**. Tests:
   `tests/sql/admin_signups.test.sql`, `tests/localApi.test.ts`.
 
+## Delivery hours must be chosen (2026-12-01)
+
+- Owner's request: in a new request the drop-off hours ("שעת מסירה") start empty, and the days step won't move on
+  until both "from" and "to" are chosen (and "to" is after "from"). The Friday/holiday-eve hours keep their
+  default. The same check applies when an organizer or admin edits. No database change.
+
 ## Delivery address: building, entrance, floor, apartment (2026-12-01)
 
 - Owner's request: in the request form (and the admin/organizer edit forms) the delivery address is four fields:

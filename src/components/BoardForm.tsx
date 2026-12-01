@@ -17,7 +17,7 @@ import { ClosableCalendar } from './Calendar';
 import { ENTRANCES, NO_ENTRANCE, emptyAddress, formatAddress, parseAddress, type AddressParts } from '../lib/address';
 import { ChipToggle, Field, NumberStepper, Segmented, Select, Switch, TextArea, TextInput } from './ui';
 
-export type Errors = Partial<Record<'familyName' | 'dates' | 'slots' | 'building' | 'entrance' | 'floor' | 'apartment' | 'phone', string>>;
+export type Errors = Partial<Record<'familyName' | 'dates' | 'slots' | 'delivery' | 'building' | 'entrance' | 'floor' | 'apartment' | 'phone', string>>;
 
 /** The delivery details a request can't be sent without (owner's request, 2026-12-01). */
 export const DELIVERY_FIELDS: (keyof Errors)[] = ['building', 'entrance', 'floor', 'apartment', 'phone'];
@@ -25,7 +25,7 @@ export const DELIVERY_FIELDS: (keyof Errors)[] = ['building', 'entrance', 'floor
 export function validateBoard(
   v: BoardInput,
   t: Dict,
-  fields: (keyof Errors)[] = ['familyName', 'dates', 'slots', ...DELIVERY_FIELDS],
+  fields: (keyof Errors)[] = ['familyName', 'dates', 'slots', 'delivery', ...DELIVERY_FIELDS],
 ): Errors {
   const e: Errors = {};
   const addr = parseAddress(v.private.address);
@@ -41,6 +41,12 @@ export function validateBoard(
     else if (diffDays(v.startDate, v.endDate) >= LIMITS.maxDays) e.dates = t.tooLong.replace('{n}', String(LIMITS.maxDays));
   }
   if (fields.includes('slots') && v.slots.length === 0) e.slots = t.chooseMeal;
+  // The delivery hours must be chosen before moving on (owner's request, 2026-12-01).
+  if (fields.includes('delivery')) {
+    const { deliveryFrom: from, deliveryTo: to } = v.details;
+    if (!from || !to) e.delivery = t.chooseDeliveryTime;
+    else if (to <= from) e.delivery = t.deliveryEndBeforeStart;
+  }
   return e;
 }
 
@@ -165,7 +171,19 @@ export function FoodSection({ value, onChange }: SectionProps) {
   );
 }
 
-function TimeRange({ label, from, to, onChange }: { label: string; from: string; to: string; onChange: (from: string, to: string) => void }) {
+function TimeRange({
+  label,
+  from,
+  to,
+  onChange,
+  error,
+}: {
+  label: string;
+  from: string;
+  to: string;
+  onChange: (from: string, to: string) => void;
+  error?: string;
+}) {
   const { t } = useI18n();
   const id = useId();
   return (
@@ -175,13 +193,14 @@ function TimeRange({ label, from, to, onChange }: { label: string; from: string;
         <label className="sr-only" htmlFor={`${id}-f`}>
           {t.from}
         </label>
-        <TextInput id={`${id}-f`} type="time" value={from} onChange={(e) => onChange(e.target.value, to)} className="w-auto flex-1" />
+        <TextInput id={`${id}-f`} type="time" value={from} invalid={!!error} onChange={(e) => onChange(e.target.value, to)} className="w-auto flex-1" />
         <span className="text-muted">–</span>
         <label className="sr-only" htmlFor={`${id}-t`}>
           {t.to}
         </label>
-        <TextInput id={`${id}-t`} type="time" value={to} onChange={(e) => onChange(from, e.target.value)} className="w-auto flex-1" />
+        <TextInput id={`${id}-t`} type="time" value={to} invalid={!!error} onChange={(e) => onChange(from, e.target.value)} className="w-auto flex-1" />
       </div>
+      {error && <p className="mt-1.5 text-sm text-danger">{error}</p>}
     </fieldset>
   );
 }
@@ -303,7 +322,7 @@ export function ScheduleSection({
       </Field>
 
       <div className="grid gap-5 sm:grid-cols-2">
-        <TimeRange label={t.deliveryWindow} from={d.deliveryFrom} to={d.deliveryTo} onChange={(f, to) => setD({ deliveryFrom: f, deliveryTo: to })} />
+        <TimeRange label={t.deliveryWindow} from={d.deliveryFrom} to={d.deliveryTo} onChange={(f, to) => setD({ deliveryFrom: f, deliveryTo: to })} error={errors?.delivery} />
         <TimeRange label={t.earlyWindow} from={d.earlyFrom} to={d.earlyTo} onChange={(f, to) => setD({ earlyFrom: f, earlyTo: to })} />
       </div>
 
