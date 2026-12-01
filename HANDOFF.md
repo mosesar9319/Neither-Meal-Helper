@@ -27,16 +27,16 @@ Live site: **https://neighborly-meal-circle.netlify.app**
   `meal_admin_remove_signup`; admin-only, not callable by visitors) is **applied live**. Tests:
   `tests/sql/admin_signups.test.sql`, `tests/localApi.test.ts`.
 
-## Delivery address: building, floor, apartment (2026-12-01)
+## Delivery address: building, entrance, floor, apartment (2026-12-01)
 
-- Owner's request: in the request form (and the admin/organizer edit forms) the delivery address is a **building
-  chosen from the neighborhood's 7 buildings** (64, 66, 66 א, 68, 68 א, 70, 70 א; list in `src/lib/address.ts`),
-  or **"אחר" (other)** with the building number typed in, plus a typed **floor** and **apartment**. It's saved in the existing `address` field as one line, e.g.
-  "בניין 66 א, קומה 3, דירה 12", and read back into the fields when editing. An address saved before this shows
-  as a note until a building is chosen. Tests: `tests/address.test.ts`.
-- **A request can't be sent without building, floor, apartment and the delivery phone** (owner's request): the
-  form marks each missing one "שדה חובה" (also when an organizer or admin edits). The server refuses a new request
-  with an empty address or phone: migration `20261201000000_request_needs_address_phone.sql` (`meal_create_board`),
+- Owner's request: in the request form (and the admin/organizer edit forms) the delivery address is four fields:
+  **building** number (typed), **entrance** (chosen: א, ב, ג, or "בלי כניסה" for buildings without one),
+  **floor** and **apartment** (typed). Helpers in `src/lib/address.ts`. It's saved in the existing `address`
+  field as one line, e.g. "בניין 66, כניסה א, קומה 3, דירה 12", and read back into the fields when editing.
+  An address typed before this shows as a note until the fields are filled in. Tests: `tests/address.test.ts`.
+- **A request can't be sent without building, entrance, floor, apartment and the delivery phone**: the form marks
+  each missing one "שדה חובה" (also when an organizer or admin edits). The server refuses a new request with an
+  empty address or phone: migration `20261201000000_request_needs_address_phone.sql` (`meal_create_board`),
   **applied live when PR #11 merges** (not before: the older live form allows them empty).
 
 ## Past days stay visible (2026-11-30)

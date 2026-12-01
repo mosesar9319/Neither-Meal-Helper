@@ -14,15 +14,13 @@ import {
   type MealType,
 } from '../lib/types';
 import { ClosableCalendar } from './Calendar';
-import { BUILDINGS, formatAddress, isListedBuilding, parseAddress, type AddressParts } from '../lib/address';
-
-const OTHER = '__other__';
+import { ENTRANCES, NO_ENTRANCE, emptyAddress, formatAddress, parseAddress, type AddressParts } from '../lib/address';
 import { ChipToggle, Field, NumberStepper, Segmented, Select, Switch, TextArea, TextInput } from './ui';
 
-export type Errors = Partial<Record<'familyName' | 'dates' | 'slots' | 'building' | 'floor' | 'apartment' | 'phone', string>>;
+export type Errors = Partial<Record<'familyName' | 'dates' | 'slots' | 'building' | 'entrance' | 'floor' | 'apartment' | 'phone', string>>;
 
 /** The delivery details a request can't be sent without (owner's request, 2026-12-01). */
-export const DELIVERY_FIELDS: (keyof Errors)[] = ['building', 'floor', 'apartment', 'phone'];
+export const DELIVERY_FIELDS: (keyof Errors)[] = ['building', 'entrance', 'floor', 'apartment', 'phone'];
 
 export function validateBoard(
   v: BoardInput,
@@ -32,6 +30,7 @@ export function validateBoard(
   const e: Errors = {};
   const addr = parseAddress(v.private.address);
   if (fields.includes('building') && !addr?.building.trim()) e.building = t.required;
+  if (fields.includes('entrance') && !addr?.entrance) e.entrance = t.required;
   if (fields.includes('floor') && !addr?.floor.trim()) e.floor = t.required;
   if (fields.includes('apartment') && !addr?.apartment.trim()) e.apartment = t.required;
   if (fields.includes('phone') && !v.private.phone.trim()) e.phone = t.required;
@@ -313,72 +312,66 @@ export function ScheduleSection({
   );
 }
 
-/** Delivery address: one of the neighborhood's buildings, then the floor and apartment typed in. */
+/** Delivery address: building number typed, entrance chosen (א/ב/ג/none), floor and apartment typed. */
 function AddressFields({ address, onChange, errors }: { address: string; onChange: (address: string) => void; errors?: Errors }) {
   const { t, f } = useI18n();
   const id = useId();
-  // An address saved before the building list can't be split into fields; it's shown until a building is chosen.
+  // An address typed before these fields can't be split into them; it's shown until a building is entered.
   const [old] = useState(() => (parseAddress(address) ? '' : address));
-  const [parts, setParts] = useState<AddressParts>(() => parseAddress(address) ?? { building: '', floor: '', apartment: '' });
-  // "Other": a building that isn't on the list, its number typed in.
-  const [other, setOther] = useState(() => !!parts.building && !isListedBuilding(parts.building));
+  const [parts, setParts] = useState<AddressParts>(() => parseAddress(address) ?? emptyAddress());
   const set = (patch: Partial<AddressParts>) => {
     const next = { ...parts, ...patch };
     setParts(next);
     onChange(next.building.trim() ? formatAddress(next) : old);
   };
+  const err = (k: 'building' | 'entrance' | 'floor' | 'apartment') =>
+    errors?.[k] ? <p className="mt-1 text-sm text-danger">{errors[k]}</p> : null;
   return (
     <fieldset className="space-y-3">
       <legend className="mb-1.5 text-sm font-medium">{t.address}</legend>
-      <div className="grid grid-cols-3 gap-3">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <div>
           <label htmlFor={`${id}-b`} className="mb-1 block text-[13px] text-muted">
             {t.building}
           </label>
+          <TextInput id={`${id}-b`} value={parts.building} maxLength={30} invalid={!!errors?.building} onChange={(e) => set({ building: e.target.value })} />
+          {err('building')}
+        </div>
+        <div>
+          <label htmlFor={`${id}-e`} className="mb-1 block text-[13px] text-muted">
+            {t.entrance}
+          </label>
           <Select
-            id={`${id}-b`}
-            aria-invalid={!!errors?.building && !other ? true : undefined}
-            value={other ? OTHER : parts.building}
-            onChange={(e) => {
-              const v = e.target.value;
-              setOther(v === OTHER);
-              set({ building: v === OTHER ? '' : v });
-            }}
+            id={`${id}-e`}
+            aria-invalid={errors?.entrance ? true : undefined}
+            value={parts.entrance}
+            onChange={(e) => set({ entrance: e.target.value as AddressParts['entrance'] })}
           >
             <option value="">{t.chooseBuilding}</option>
-            {BUILDINGS.map((b) => (
-              <option key={b} value={b}>
-                {b}
+            {ENTRANCES.map((x) => (
+              <option key={x} value={x}>
+                {x}
               </option>
             ))}
-            <option value={OTHER}>{t.otherBuilding}</option>
+            <option value={NO_ENTRANCE}>{t.noEntrance}</option>
           </Select>
-          {errors?.building && !other && <p className="mt-1 text-sm text-danger">{errors.building}</p>}
+          {err('entrance')}
         </div>
         <div>
           <label htmlFor={`${id}-f`} className="mb-1 block text-[13px] text-muted">
             {t.floor}
           </label>
           <TextInput id={`${id}-f`} value={parts.floor} maxLength={20} inputMode="numeric" invalid={!!errors?.floor} onChange={(e) => set({ floor: e.target.value })} />
-          {errors?.floor && <p className="mt-1 text-sm text-danger">{errors.floor}</p>}
+          {err('floor')}
         </div>
         <div>
           <label htmlFor={`${id}-a`} className="mb-1 block text-[13px] text-muted">
             {t.apartment}
           </label>
           <TextInput id={`${id}-a`} value={parts.apartment} maxLength={20} inputMode="numeric" invalid={!!errors?.apartment} onChange={(e) => set({ apartment: e.target.value })} />
-          {errors?.apartment && <p className="mt-1 text-sm text-danger">{errors.apartment}</p>}
+          {err('apartment')}
         </div>
       </div>
-      {other && (
-        <div>
-          <label htmlFor={`${id}-ob`} className="mb-1 block text-[13px] text-muted">
-            {t.buildingNumber}
-          </label>
-          <TextInput id={`${id}-ob`} value={parts.building} maxLength={30} autoFocus invalid={!!errors?.building} onChange={(e) => set({ building: e.target.value })} />
-          {errors?.building && <p className="mt-1 text-sm text-danger">{errors.building}</p>}
-        </div>
-      )}
       {old && !parts.building && <p className="text-[13px] text-muted">{f('oldAddress', { address: old })}</p>}
     </fieldset>
   );
