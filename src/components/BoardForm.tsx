@@ -1,4 +1,4 @@
-import { useId, useMemo, type ReactNode } from 'react';
+import { useId, useMemo, useState, type ReactNode } from 'react';
 import { Lock } from 'lucide-react';
 import { diffDays, formatRange } from '../lib/dates';
 import { DIETARY_LABELS, EXTRA_LABELS, KASHRUT_LABELS, MEALTYPE_LABELS, SLOT_LABELS, useI18n, type Dict } from '../lib/i18n';
@@ -14,7 +14,8 @@ import {
   type MealType,
 } from '../lib/types';
 import { ClosableCalendar } from './Calendar';
-import { ChipToggle, Field, NumberStepper, Segmented, Switch, TextArea, TextInput } from './ui';
+import { BUILDINGS, formatAddress, parseAddress, type AddressParts, type Building } from '../lib/address';
+import { ChipToggle, Field, NumberStepper, Segmented, Select, Switch, TextArea, TextInput } from './ui';
 
 export type Errors = Partial<Record<'familyName' | 'dates' | 'slots', string>>;
 
@@ -298,6 +299,53 @@ export function ScheduleSection({
   );
 }
 
+/** Delivery address: one of the neighborhood's buildings, then the floor and apartment typed in. */
+function AddressFields({ address, onChange }: { address: string; onChange: (address: string) => void }) {
+  const { t, f } = useI18n();
+  const id = useId();
+  // An address saved before the building list can't be split into fields; it's shown until a building is chosen.
+  const [old] = useState(() => (parseAddress(address) ? '' : address));
+  const [parts, setParts] = useState<AddressParts>(() => parseAddress(address) ?? { building: '', floor: '', apartment: '' });
+  const set = (patch: Partial<AddressParts>) => {
+    const next = { ...parts, ...patch };
+    setParts(next);
+    onChange(next.building ? formatAddress(next) : old);
+  };
+  return (
+    <fieldset className="space-y-3">
+      <legend className="mb-1.5 text-sm font-medium">{t.address}</legend>
+      <div className="grid grid-cols-3 gap-3">
+        <div>
+          <label htmlFor={`${id}-b`} className="mb-1 block text-[13px] text-muted">
+            {t.building}
+          </label>
+          <Select id={`${id}-b`} value={parts.building} onChange={(e) => set({ building: e.target.value as Building | '' })}>
+            <option value="">{t.chooseBuilding}</option>
+            {BUILDINGS.map((b) => (
+              <option key={b} value={b}>
+                {b}
+              </option>
+            ))}
+          </Select>
+        </div>
+        <div>
+          <label htmlFor={`${id}-f`} className="mb-1 block text-[13px] text-muted">
+            {t.floor}
+          </label>
+          <TextInput id={`${id}-f`} value={parts.floor} maxLength={20} inputMode="numeric" onChange={(e) => set({ floor: e.target.value })} />
+        </div>
+        <div>
+          <label htmlFor={`${id}-a`} className="mb-1 block text-[13px] text-muted">
+            {t.apartment}
+          </label>
+          <TextInput id={`${id}-a`} value={parts.apartment} maxLength={20} inputMode="numeric" onChange={(e) => set({ apartment: e.target.value })} />
+        </div>
+      </div>
+      {old && !parts.building && <p className="text-[13px] text-muted">{f('oldAddress', { address: old })}</p>}
+    </fieldset>
+  );
+}
+
 export function PrivateSection({ value, onChange }: SectionProps) {
   const { t } = useI18n();
   const id = useId();
@@ -308,9 +356,7 @@ export function PrivateSection({ value, onChange }: SectionProps) {
       <p className="flex items-center gap-2 text-sm font-medium text-primary">
         <Lock className="size-4" aria-hidden /> {t.privateNote}
       </p>
-      <Field id={`${id}-addr`} label={t.address}>
-        <TextInput id={`${id}-addr`} value={p.address} maxLength={LIMITS.shortText} autoComplete="street-address" onChange={(e) => setP({ address: e.target.value })} />
-      </Field>
+      <AddressFields address={p.address} onChange={(address) => setP({ address })} />
       <Field id={`${id}-ins`} label={t.instructions} hint={t.instructionsHint} optional>
         <TextArea id={`${id}-ins`} value={p.instructions} maxLength={LIMITS.longText} onChange={(e) => setP({ instructions: e.target.value })} />
       </Field>

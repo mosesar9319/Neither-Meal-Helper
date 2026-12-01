@@ -27,6 +27,14 @@ Live site: **https://neighborly-meal-circle.netlify.app**
   `meal_admin_remove_signup`; admin-only, not callable by visitors) is **applied live**. Tests:
   `tests/sql/admin_signups.test.sql`, `tests/localApi.test.ts`.
 
+## Delivery address: building, floor, apartment (2026-12-01)
+
+- Owner's request: in the request form (and the admin/organizer edit forms) the delivery address is a **building
+  chosen from the neighborhood's 7 buildings** (64, 66, 66 א, 68, 68 א, 70, 70 א; list in `src/lib/address.ts`)
+  plus a typed **floor** and **apartment**. It's saved in the existing `address` field as one line, e.g.
+  "בניין 66 א, קומה 3, דירה 12", and read back into the fields when editing. An address saved before this shows
+  as a note until a building is chosen. No database change. Tests: `tests/address.test.ts`.
+
 ## Past days stay visible (2026-11-30)
 
 - Owner's request: days that have passed stay on the meal board in their place (faded, can't be taken), with who
