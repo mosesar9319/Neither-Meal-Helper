@@ -42,7 +42,9 @@ begin
   perform public.test_approve(slug);
   pub := public.meal_get_public_board(slug);
   assert pub->'board'->>'familyName' = 'Cohen';
-  assert not (pub::text like '%Oak St%') and not (pub::text like '%050-%') and not (pub::text like '%dana@%'), 'public board leaks private data';
+  -- The address is shown at the top of the board; the phone, instructions and email are not.
+  assert pub->>'address' like '%Oak St%', 'public board shows the address';
+  assert not (pub::text like '%050-%') and not (pub::text like '%dana@%'), 'public board leaks private data';
 
   r := public.meal_sign_up(slug, contact || jsonb_build_object('date', start, 'slot', 'dinner'));
   edit := r->>'editToken';

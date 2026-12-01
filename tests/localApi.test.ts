@@ -46,7 +46,9 @@ describe('local demo API', () => {
     expect(pub.board.familyName).toBe('Cohen');
     expect(pub.board.slots).toEqual(['lunch', 'dinner']);
     expect(pub.board.blockedDates).toEqual([addDays(start, 2)]);
-    expect(JSON.stringify(pub)).not.toContain('Oak St');
+    // The address is shown at the top of the board; the phone and the organizer's email are not.
+    expect(pub.address).toBe('12 Oak St');
+    expect(JSON.stringify(pub)).not.toContain('org@example.com');
 
     const r = await localApi.signUp(slug, { ...contact, date: start, slot: 'dinner' });
     expect(r.private.address).toBe('12 Oak St');

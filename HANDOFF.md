@@ -45,7 +45,7 @@ Live site: **https://neighborly-meal-circle.netlify.app**
 - **A request can't be sent without building, entrance, floor, apartment and the delivery phone**: the form marks
   each missing one "שדה חובה" (also when an organizer or admin edits). The server refuses a new request with an
   empty address or phone: migration `20261201000000_request_needs_address_phone.sql` (`meal_create_board`),
-  **applied live when PR #11 merges** (not before: the older live form allows them empty).
+  **applied live** (2026-12-01, right after PR #11's form went live).
 
 ## Past days stay visible (2026-11-30)
 

@@ -138,6 +138,7 @@ export const localApi: Api = {
     if (!row) throw new ApiError('not_found');
     return {
       board: row.board,
+      address: row.private.address,
       // first name only on the public board
       signups: row.signups.map((s) => ({ id: s.id, date: s.date, slot: s.slot, name: s.name.trim().split(' ')[0], dish: s.dish })),
     };
