@@ -16,7 +16,7 @@ declare
     'familyName', 'Edit', 'startDate', current_date + 1, 'endDate', current_date + 5,
     'slots', '["dinner"]'::jsonb, 'perSlot', 1, 'blockedDates', '[]'::jsonb,
     'details', '{"organizerName":"Org","allergies":""}'::jsonb,
-    'private', '{"address":"","instructions":"","phone":"","organizerEmail":""}'::jsonb);
+    'private', '{"address":"בניין 64, קומה 1, דירה 1","instructions":"","phone":"050","organizerEmail":""}'::jsonb);
 begin
   r := public.meal_create_board(board);
   perform public.test_approve(r->>'slug');

@@ -16,7 +16,7 @@ begin
   r := public.meal_create_board(jsonb_build_object(
     'familyName', 'Move', 'startDate', current_date + 1, 'endDate', current_date + 5,
     'slots', '["lunch","dinner"]'::jsonb, 'perSlot', 1, 'blockedDates', '[]'::jsonb, 'details', '{}'::jsonb,
-    'private', '{"address":"","instructions":"","phone":"","organizerEmail":""}'::jsonb));
+    'private', '{"address":"בניין 64, קומה 1, דירה 1","instructions":"","phone":"050","organizerEmail":""}'::jsonb));
   slug := r->>'slug';
   perform public.test_approve(slug);
   c := '{"name":"Ruth","phone":"050","email":"ruth@example.com","dish":"","note":""}'::jsonb;

@@ -376,7 +376,7 @@ function Details({ data, token, reload }: { data: ManageData; token: string; rel
       title: t.stepSchedule,
       body: <ScheduleSection value={value} onChange={setValue} errors={errors} showCalendar={false} calendarLocked={calendarLocked(data)} />,
     },
-    { title: t.stepPrivate, body: <PrivateSection value={value} onChange={setValue} /> },
+    { title: t.stepPrivate, body: <PrivateSection value={value} onChange={setValue} errors={errors} /> },
   ];
   return (
     <form

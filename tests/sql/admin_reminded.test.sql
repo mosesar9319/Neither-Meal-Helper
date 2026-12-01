@@ -15,7 +15,7 @@ begin
   r := public.meal_create_board(jsonb_build_object(
     'familyName', 'Remind', 'startDate', current_date, 'endDate', current_date + 4,
     'slots', '["dinner"]'::jsonb, 'perSlot', 1, 'blockedDates', '[]'::jsonb, 'details', '{}'::jsonb,
-    'private', '{"address":"","instructions":"","phone":"","organizerEmail":""}'::jsonb));
+    'private', '{"address":"בניין 64, קומה 1, דירה 1","instructions":"","phone":"050","organizerEmail":""}'::jsonb));
   perform public.test_approve(r->>'slug');
   s := public.meal_sign_up(r->>'slug', '{"name":"Ruth","phone":"050","email":"ruth@example.com","date":"x","slot":"dinner"}'::jsonb || jsonb_build_object('date', current_date));
   perform set_config('test.rm_slug', r->>'slug', false);

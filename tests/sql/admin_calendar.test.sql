@@ -18,7 +18,7 @@ declare
     'slots', '["dinner"]'::jsonb, 'perSlot', 1, 'blockedDates', jsonb_build_array(current_date + 2),
     'details', jsonb_build_object('organizerName', 'Org', 'allergies', '', 'skipShabbat', false, 'skipHolidays', false,
                                   'inIsrael', true, 'manualBlocked', jsonb_build_array(current_date + 2), 'manualOpen', '[]'::jsonb),
-    'private', '{"address":"","instructions":"","phone":"","organizerEmail":""}'::jsonb);
+    'private', '{"address":"בניין 64, קומה 1, דירה 1","instructions":"","phone":"050","organizerEmail":""}'::jsonb);
 begin
   r := public.meal_create_board(board);
   tok := r->>'manageToken';

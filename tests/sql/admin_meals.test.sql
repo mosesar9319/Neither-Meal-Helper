@@ -16,7 +16,7 @@ declare
   board jsonb := jsonb_build_object(
     'familyName', 'AllMealsA', 'startDate', current_date + 1, 'endDate', current_date + 5,
     'slots', '["lunch","dinner"]'::jsonb, 'perSlot', 1, 'blockedDates', '[]'::jsonb, 'details', '{}'::jsonb,
-    'private', '{"address":"","instructions":"","phone":"","organizerEmail":""}'::jsonb);
+    'private', '{"address":"בניין 64, קומה 1, דירה 1","instructions":"","phone":"050","organizerEmail":""}'::jsonb);
   c jsonb := '{"name":"Cook","phone":"050","email":"cook-all@example.com","dish":"Rice","note":""}'::jsonb;
 begin
   a := public.meal_create_board(board)->>'slug';

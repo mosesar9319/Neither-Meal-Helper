@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { ArrowLeft, ArrowRight, Check } from 'lucide-react';
-import { FamilySection, FoodSection, PrivateSection, ScheduleSection, validateBoard, type Errors } from '../components/BoardForm';
+import { DELIVERY_FIELDS, FamilySection, FoodSection, PrivateSection, ScheduleSection, validateBoard, type Errors } from '../components/BoardForm';
 import { BoardSummary } from '../components/BoardView';
 import { LoadingState, Page, useTitle } from '../components/Layout';
 import { LoginPanel } from '../components/LoginPanel';
@@ -22,12 +22,13 @@ function initialInput(): BoardInput {
     endDate: addDays(start, 13),
     slots: ['dinner'],
     perSlot: 1,
-    details: defaultDetails(),
+    // The delivery hours start empty: the family chooses them before moving on.
+    details: { ...defaultDetails(), deliveryFrom: '', deliveryTo: '' },
     private: { address: '', instructions: '', phone: '', organizerEmail: '' },
   };
 }
 
-const STEP_FIELDS: (keyof Errors)[][] = [['familyName'], [], ['dates', 'slots'], []];
+const STEP_FIELDS: (keyof Errors)[][] = [['familyName'], [], ['dates', 'slots', 'delivery'], DELIVERY_FIELDS];
 
 export function NewBoard() {
   const { t, f, lang } = useI18n();
@@ -78,7 +79,7 @@ export function NewBoard() {
     const e = validateBoard(value, t);
     if (Object.keys(e).length) {
       setErrors(e);
-      setStep(e.familyName ? 0 : 2);
+      setStep(e.familyName ? 0 : e.dates || e.slots || e.delivery ? 2 : 3);
       return;
     }
     setBusy(true);
@@ -154,7 +155,7 @@ export function NewBoard() {
             {step === 2 && <ScheduleSection value={value} onChange={update} errors={errors} />}
             {step === 3 && (
               <div className="space-y-8">
-                <PrivateSection value={value} onChange={update} />
+                <PrivateSection value={value} onChange={update} errors={errors} />
                 <section aria-labelledby="review" className="space-y-3 rounded-3xl bg-surface-2/60 p-4 sm:p-5">
                   <h3 id="review" className="text-xl font-bold">
                     {t.review}

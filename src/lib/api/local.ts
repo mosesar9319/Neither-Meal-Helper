@@ -105,6 +105,8 @@ export const localApi: Api = {
   async createBoard(input) {
     const db = load();
     const clean = normalizeBoard(input);
+    // A request needs its delivery address and a phone (same rule as meal_create_board).
+    if (!clean.private.address || !clean.private.phone) throw new ApiError('invalid', 'delivery');
     const slug = randomSlug();
     const manageToken = randomToken();
     db.boards.push({

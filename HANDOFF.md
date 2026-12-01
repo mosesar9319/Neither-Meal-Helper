@@ -27,14 +27,40 @@ Live site: **https://neighborly-meal-circle.netlify.app**
   `meal_admin_remove_signup`; admin-only, not callable by visitors) is **applied live**. Tests:
   `tests/sql/admin_signups.test.sql`, `tests/localApi.test.ts`.
 
+## Delivery hours must be chosen (2026-12-01)
+
+- Owner's request: in a new request the drop-off hours ("שעת מסירה") start empty, and the days step won't move on
+  until both "from" and "to" are chosen (and "to" is after "from"). The Friday/holiday-eve hours keep their
+  default. The same check applies when an organizer or admin edits. No database change.
+- The hour pickers are lists of times every 15 minutes (06:00–23:45), always in **24-hour format** (15:00, not
+  3:00 PM), on every phone. A saved time not on the list stays selectable.
+
+## Delivery address: building, entrance, floor, apartment (2026-12-01)
+
+- Owner's request: in the request form (and the admin/organizer edit forms) the delivery address is four fields:
+  **building** number (typed), **entrance** (chosen: א, ב, ג, or "בלי כניסה" for buildings without one),
+  **floor** and **apartment** (typed). Helpers in `src/lib/address.ts`. It's saved in the existing `address`
+  field as one line, e.g. "בניין 66, כניסה א, קומה 3, דירה 12", and read back into the fields when editing.
+  An address typed before this shows as a note until the fields are filled in. Tests: `tests/address.test.ts`.
+- **A request can't be sent without building, entrance, floor, apartment and the delivery phone**: the form marks
+  each missing one "שדה חובה" (also when an organizer or admin edits). The server refuses a new request with an
+  empty address or phone: migration `20261201000000_request_needs_address_phone.sql` (`meal_create_board`),
+  **applied live when PR #11 merges** (not before: the older live form allows them empty).
+
+## Past days stay visible (2026-11-30)
+
+- Owner's request: days that have passed stay on the meal board in their place (faded, can't be taken), with who
+  cooked. The "show past days" button is gone. In "כל הארוחות" on `/admin`, past meals also stay in the list
+  (faded); the "show past meals" switch is gone. No database change.
+
 ## Cooks give name, cell phone and email (2026-11-29)
 
 - Owner's request: signing up to cook requires **name, cell phone and email**, typed in the form. Still **no
   sign-in** (no Google, no emailed link). The dish and the note stay optional. The phone is seen only by the
   organizers and the admins.
-- Migration `20261129010000_cook_phone_email_required.sql` (stricter `meal_private.validate_contact`) is applied
-  live **when this PR merges** (not before: the older form allowed an empty phone, and those neighbors would get
-  an error). Older sign-ups saved without a phone or email stay as they are.
+- Migration `20261129010000_cook_phone_email_required.sql` (stricter `meal_private.validate_contact`) is
+  **applied live** (2026-11-30, right after PR #10's form went live). Older sign-ups saved without a phone or
+  email stay as they are.
 
 ## "מתוזכרת / Reminded" checkbox for admins (2026-11-29)
 

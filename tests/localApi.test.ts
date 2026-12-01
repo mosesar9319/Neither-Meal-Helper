@@ -200,5 +200,7 @@ describe('local demo API', () => {
     expect(await code(localApi.createBoard({ ...input(), endDate: addDays(start, -1) }))).toBe('invalid');
     expect(await code(localApi.createBoard({ ...input(), endDate: addDays(start, 200) }))).toBe('invalid');
     expect(await code(localApi.createBoard({ ...input(), slots: [] }))).toBe('invalid');
+    expect(await code(localApi.createBoard({ ...input(), private: { ...input().private, address: '' } }))).toBe('invalid');
+    expect(await code(localApi.createBoard({ ...input(), private: { ...input().private, phone: ' ' } }))).toBe('invalid');
   });
 });
