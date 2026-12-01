@@ -14,7 +14,9 @@ import {
   type MealType,
 } from '../lib/types';
 import { ClosableCalendar } from './Calendar';
-import { BUILDINGS, formatAddress, parseAddress, type AddressParts, type Building } from '../lib/address';
+import { BUILDINGS, formatAddress, isListedBuilding, parseAddress, type AddressParts } from '../lib/address';
+
+const OTHER = '__other__';
 import { ChipToggle, Field, NumberStepper, Segmented, Select, Switch, TextArea, TextInput } from './ui';
 
 export type Errors = Partial<Record<'familyName' | 'dates' | 'slots', string>>;
@@ -306,10 +308,12 @@ function AddressFields({ address, onChange }: { address: string; onChange: (addr
   // An address saved before the building list can't be split into fields; it's shown until a building is chosen.
   const [old] = useState(() => (parseAddress(address) ? '' : address));
   const [parts, setParts] = useState<AddressParts>(() => parseAddress(address) ?? { building: '', floor: '', apartment: '' });
+  // "Other": a building that isn't on the list, its number typed in.
+  const [other, setOther] = useState(() => !!parts.building && !isListedBuilding(parts.building));
   const set = (patch: Partial<AddressParts>) => {
     const next = { ...parts, ...patch };
     setParts(next);
-    onChange(next.building ? formatAddress(next) : old);
+    onChange(next.building.trim() ? formatAddress(next) : old);
   };
   return (
     <fieldset className="space-y-3">
@@ -319,13 +323,22 @@ function AddressFields({ address, onChange }: { address: string; onChange: (addr
           <label htmlFor={`${id}-b`} className="mb-1 block text-[13px] text-muted">
             {t.building}
           </label>
-          <Select id={`${id}-b`} value={parts.building} onChange={(e) => set({ building: e.target.value as Building | '' })}>
+          <Select
+            id={`${id}-b`}
+            value={other ? OTHER : parts.building}
+            onChange={(e) => {
+              const v = e.target.value;
+              setOther(v === OTHER);
+              set({ building: v === OTHER ? '' : v });
+            }}
+          >
             <option value="">{t.chooseBuilding}</option>
             {BUILDINGS.map((b) => (
               <option key={b} value={b}>
                 {b}
               </option>
             ))}
+            <option value={OTHER}>{t.otherBuilding}</option>
           </Select>
         </div>
         <div>
@@ -341,6 +354,14 @@ function AddressFields({ address, onChange }: { address: string; onChange: (addr
           <TextInput id={`${id}-a`} value={parts.apartment} maxLength={20} inputMode="numeric" onChange={(e) => set({ apartment: e.target.value })} />
         </div>
       </div>
+      {other && (
+        <div>
+          <label htmlFor={`${id}-ob`} className="mb-1 block text-[13px] text-muted">
+            {t.buildingNumber}
+          </label>
+          <TextInput id={`${id}-ob`} value={parts.building} maxLength={30} autoFocus onChange={(e) => set({ building: e.target.value })} />
+        </div>
+      )}
       {old && !parts.building && <p className="text-[13px] text-muted">{f('oldAddress', { address: old })}</p>}
     </fieldset>
   );

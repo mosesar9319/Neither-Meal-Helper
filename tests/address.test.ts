@@ -23,6 +23,10 @@ describe('building address', () => {
   it('recognizes an address saved before the building list', () => {
     expect(parseAddress('')).toEqual({ building: '', floor: '', apartment: '' });
     expect(parseAddress('12 Oak St')).toBeNull();
-    expect(parseAddress('בניין 99, דירה 1')).toBeNull();
+  });
+
+  it('takes another building number typed in', () => {
+    expect(formatAddress({ building: ' 72 ב ', floor: '1', apartment: '' })).toBe('בניין 72 ב, קומה 1');
+    expect(parseAddress('בניין 72 ב, קומה 1')).toEqual({ building: '72 ב', floor: '1', apartment: '' });
   });
 });
