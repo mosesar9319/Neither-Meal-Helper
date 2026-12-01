@@ -166,6 +166,8 @@ export interface ManageData {
 
 export interface PublicBoardData {
   board: Board;
+  /** The family's delivery address, shown at the top of the board (the phone and instructions stay private). */
+  address?: string;
   signups: PublicSignup[];
 }
 

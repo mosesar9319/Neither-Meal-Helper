@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router';
-import { CheckCircle2, Share2 } from 'lucide-react';
+import { CheckCircle2, MapPin, Share2 } from 'lucide-react';
 import { BoardDays, BoardProgress, BoardSummary } from '../components/BoardView';
 import { LoadingState, NotFoundState, Page, useTitle } from '../components/Layout';
 import {
@@ -139,6 +139,15 @@ export function PublicBoard() {
           <div>
             <p className="mb-1 text-sm text-muted">{formatRange(data.board.startDate, data.board.endDate, lang)}</p>
             <h1 className="text-3xl font-bold sm:text-4xl">{f('boardFor', { name: data.board.familyName })}</h1>
+            {data.address && (
+              <p className="mt-2 flex items-start gap-1.5 text-lg font-medium">
+                <MapPin className="mt-1 size-5 shrink-0 text-primary" aria-hidden />
+                <span>
+                  <span className="sr-only">{t.address}: </span>
+                  {data.address}
+                </span>
+              </p>
+            )}
           </div>
           <BoardSummary board={data.board} />
           <Card className="space-y-4 p-4">
