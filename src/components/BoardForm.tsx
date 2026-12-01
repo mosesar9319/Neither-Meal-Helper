@@ -171,6 +171,28 @@ export function FoodSection({ value, onChange }: SectionProps) {
   );
 }
 
+/** Times every 15 minutes, 06:00–23:45, always shown in 24-hour format (15:00, not 3:00 PM). */
+const TIMES = Array.from({ length: (24 - 6) * 4 }, (_, i) => {
+  const m = 6 * 60 + i * 15;
+  return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+});
+
+function TimeSelect({ id, value, invalid, onChange }: { id: string; value: string; invalid?: boolean; onChange: (v: string) => void }) {
+  const { t } = useI18n();
+  // Keep a saved time that isn't on the 15-minute list (e.g. 16:40) selectable.
+  const options = value && !TIMES.includes(value) ? [...TIMES, value].sort() : TIMES;
+  return (
+    <Select id={id} dir="ltr" value={value} aria-invalid={invalid || undefined} onChange={(e) => onChange(e.target.value)} className="flex-1 text-center">
+      <option value="">{t.chooseBuilding}</option>
+      {options.map((x) => (
+        <option key={x} value={x}>
+          {x}
+        </option>
+      ))}
+    </Select>
+  );
+}
+
 function TimeRange({
   label,
   from,
@@ -193,12 +215,12 @@ function TimeRange({
         <label className="sr-only" htmlFor={`${id}-f`}>
           {t.from}
         </label>
-        <TextInput id={`${id}-f`} type="time" value={from} invalid={!!error} onChange={(e) => onChange(e.target.value, to)} className="w-auto flex-1" />
+        <TimeSelect id={`${id}-f`} value={from} invalid={!!error} onChange={(v) => onChange(v, to)} />
         <span className="text-muted">–</span>
         <label className="sr-only" htmlFor={`${id}-t`}>
           {t.to}
         </label>
-        <TextInput id={`${id}-t`} type="time" value={to} invalid={!!error} onChange={(e) => onChange(from, e.target.value)} className="w-auto flex-1" />
+        <TimeSelect id={`${id}-t`} value={to} invalid={!!error} onChange={(v) => onChange(from, v)} />
       </div>
       {error && <p className="mt-1.5 text-sm text-danger">{error}</p>}
     </fieldset>

@@ -32,6 +32,8 @@ Live site: **https://neighborly-meal-circle.netlify.app**
 - Owner's request: in a new request the drop-off hours ("שעת מסירה") start empty, and the days step won't move on
   until both "from" and "to" are chosen (and "to" is after "from"). The Friday/holiday-eve hours keep their
   default. The same check applies when an organizer or admin edits. No database change.
+- The hour pickers are lists of times every 15 minutes (06:00–23:45), always in **24-hour format** (15:00, not
+  3:00 PM), on every phone. A saved time not on the list stays selectable.
 
 ## Delivery address: building, entrance, floor, apartment (2026-12-01)
 
