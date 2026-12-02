@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, Navigate } from 'react-router';
 import { CalendarClock, Check, ChevronDown, EyeOff, ExternalLink, Info, LogOut, Pencil, Phone, RotateCcw, Search, Trash2, Undo2, UserMinus, UserPlus, Users, X } from 'lucide-react';
 import { FamilySection, FoodSection, PrivateSection, ScheduleSection, validateBoard, type Errors } from '../components/BoardForm';
@@ -14,6 +14,7 @@ import {
   Segmented,
   Select,
   Spinner,
+  Switch,
   TextArea,
   TextInput,
   buttonClass,
@@ -22,9 +23,10 @@ import {
   useToast,
 } from '../components/ui';
 import { ApiError, api } from '../lib/api';
-import { addDays, formatDate, formatRange, todayISO } from '../lib/dates';
+import { addDays, diffDays, formatDate, formatRange, todayISO } from '../lib/dates';
 import { SLOT_LABELS, useI18n } from '../lib/i18n';
 import { computeBlockedDates, computeDays } from '../lib/schedule';
+import { planShift } from '../lib/shift';
 import type { AdminEntry, AdminMeal, AdminRequest, BoardInput, BoardStatus, MealSlot, Signup } from '../lib/types';
 
 type Tab = BoardStatus | 'meals' | 'admins';
@@ -32,7 +34,7 @@ type Tab = BoardStatus | 'meals' | 'admins';
 // ---------------------------------------------------------------- edit everything on a request (admins)
 
 function EditBoardDialog({ r, onClose, onSaved }: { r: AdminRequest; onClose: () => void; onSaved: () => void }) {
-  const { t, lang } = useI18n();
+  const { t, f, lang } = useI18n();
   const toast = useToast();
   const [draft, setDraft] = useState<BoardInput>(() => ({
     familyName: r.familyName,
@@ -47,6 +49,26 @@ function EditBoardDialog({ r, onClose, onSaved }: { r: AdminRequest; onClose: ()
   const [affected, setAffected] = useState<Signup[] | null>(null);
   const [busy, setBusy] = useState(false);
   const warning = useRef<HTMLDivElement>(null);
+  // Moving the dates moves the cooks too (owner's request): plan where each one goes.
+  const [signups, setSignups] = useState<Signup[] | null>(null);
+  const [moveCooks, setMoveCooks] = useState(true);
+  useEffect(() => {
+    api.admin.listSignups(r.slug).then(setSignups, () => setSignups([]));
+  }, [r.slug]);
+  const delta = draft.startDate && r.startDate ? diffDays(r.startDate, draft.startDate) : 0;
+  const moves = useMemo(
+    () =>
+      signups && delta !== 0 && draft.startDate <= draft.endDate
+        ? planShift(
+            signups,
+            r.startDate,
+            { startDate: draft.startDate, endDate: draft.endDate, slots: draft.slots, perSlot: draft.perSlot, blockedDates: computeBlockedDates(draft) },
+            todayISO(),
+          )
+        : [],
+    [signups, delta, draft, r.startDate],
+  );
+  const shifting = moveCooks && moves.length > 0;
   useEffect(() => {
     if (affected) warning.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }, [affected]);
@@ -69,8 +91,10 @@ function EditBoardDialog({ r, onClose, onSaved }: { r: AdminRequest; onClose: ()
       if (!affected) {
         const closed = new Set(computeBlockedDates(draft));
         const wasOk = (s: Signup) => !offSchedule(r, s);
+        const moving = new Set(shifting ? moves.map((m) => m.id) : []);
         const hit = (await api.admin.listSignups(r.slug)).filter(
           (s) =>
+            !moving.has(s.id) &&
             s.date >= todayISO() &&
             wasOk(s) &&
             (s.date < draft.startDate || s.date > draft.endDate || closed.has(s.date) || !draft.slots.includes(s.slot)),
@@ -80,7 +104,13 @@ function EditBoardDialog({ r, onClose, onSaved }: { r: AdminRequest; onClose: ()
           return;
         }
       }
-      await api.admin.updateBoard(r.slug, draft);
+      if (shifting) {
+        // A meal with no day inside the new dates stays where it is (it shows as outside the dates).
+        const inRange = moves.filter((m) => m.to >= draft.startDate && m.to <= draft.endDate);
+        await api.admin.updateBoardMove(r.slug, draft, inRange.map((m) => ({ id: m.id, date: m.to })));
+      } else {
+        await api.admin.updateBoard(r.slug, draft);
+      }
       toast(t.editRequestSaved);
       onSaved();
     } catch {
@@ -114,6 +144,27 @@ function EditBoardDialog({ r, onClose, onSaved }: { r: AdminRequest; onClose: ()
             {x.body}
           </section>
         ))}
+        {moves.length > 0 && (
+          <div className="space-y-3 rounded-2xl border border-primary/30 bg-primary-soft/40 p-4">
+            <Switch
+              checked={moveCooks}
+              onChange={setMoveCooks}
+              label={f('moveCooksLabel', { n: moves.length })}
+              hint={f(delta > 0 ? 'moveCooksHintLater' : 'moveCooksHintEarlier', { days: Math.abs(delta) })}
+            />
+            {moveCooks && (
+              <ul className="space-y-1.5 text-sm">
+                {moves.map((m) => (
+                  <li key={m.id} className={cx(m.problem && 'text-warn')}>
+                    <span className="font-medium">{m.name}</span> · {SLOT_LABELS[lang][m.slot]}: {formatDate(m.from, lang)} {lang === 'he' ? '←' : '→'} {formatDate(m.to, lang)}
+                    {m.adjusted && <span className="text-muted"> ({t.shiftAdjusted})</span>}
+                    {m.problem && <span className="font-medium"> ({t.shiftProblem})</span>}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
         {affected && (
           <div ref={warning} role="alert" className="space-y-2 rounded-2xl bg-warn-soft px-4 py-3 text-sm text-warn">
             <p>{t.calendarAffects}</p>

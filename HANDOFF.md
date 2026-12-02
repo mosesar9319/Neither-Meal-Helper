@@ -27,6 +27,18 @@ Live site: **https://neighborly-meal-circle.netlify.app**
   `meal_admin_remove_signup`; admin-only, not callable by visitors) is **applied live**. Tests:
   `tests/sql/admin_signups.test.sql`, `tests/localApi.test.ts`.
 
+## Moving a board's dates moves the cooks too (2026-12-02)
+
+- Owner's request: when an admin changes a board's first day in "עריכה", every upcoming cook moves by the same
+  number of days (6.12 → 13.12 keeps the weekday). If the new day is **Shabbat**, the meal goes to the **Sunday
+  after**, or else the **Thursday before**; a closed holiday or a full day goes to the nearest open day with room.
+  A meal with nowhere to go is flagged in the form. The form shows each cook's old and new day, with a switch to
+  change the dates without moving anyone. Past meals don't move. Moved meals get the reminder again and their
+  "מתוזכרת" tick cleared. Admins only; no emails.
+- Planning is in `src/lib/shift.ts` (tests: `tests/shift.test.ts`). Saving uses `meal_admin_update_board_move`
+  (migration `20261202000000_admin_move_board_with_cooks.sql`, **applied live**), which saves the board and all
+  moves together (tests: `tests/sql/admin_move_board.test.sql`).
+
 ## Delivery hours must be chosen (2026-12-01)
 
 - Owner's request: in a new request the drop-off hours ("שעת מסירה") start empty, and the days step won't move on

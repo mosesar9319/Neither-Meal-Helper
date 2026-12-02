@@ -142,6 +142,8 @@ export function createSupabaseApi(url: string, anonKey: string, emailEnabled = f
       listMeals: (includePast) => rpc('admin_list_meals', { p_include_past: includePast }),
       updateBoard: (slug, input) => rpc('admin_update_board', { p_slug: slug, p: normalizeBoard(input) }),
       setReminded: (id, reminded) => rpc('admin_set_reminded', { p_id: id, p_reminded: reminded }),
+      updateBoardMove: (slug, input, moves) =>
+        rpc('admin_update_board_move', { p_slug: slug, p: normalizeBoard(input), p_moves: moves }),
       updateSignup: (id, edit) => rpc('admin_update_signup', { p_id: id, p: normalizeSignupEdit(edit) }),
       updateCalendar: (slug, input) => rpc('admin_update_calendar', { p_slug: slug, p: calendarPart(normalizeBoard(input)) }),
       listAdmins: () => rpc('admin_list_admins'),

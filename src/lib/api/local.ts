@@ -400,6 +400,20 @@ export const localApi: Api = {
       s.remindedBy = reminded ? DEMO_ADMIN : '';
       save(db);
     },
+    async updateBoardMove(slug, input, moves) {
+      await this.updateBoard(slug, input);
+      const db = load();
+      const row = db.boards.find((r) => r.board.slug === slug);
+      if (!row) throw new ApiError('not_found');
+      for (const m of moves) {
+        const s = row.signups.find((x) => x.id === m.id);
+        if (!s || m.date < row.board.startDate || m.date > row.board.endDate) throw new ApiError('invalid');
+        s.date = m.date;
+        s.remindedAt = null;
+        s.remindedBy = '';
+      }
+      save(db);
+    },
     async updateSignup(id, edit) {
       const db = load();
       const s = db.boards.flatMap((r) => r.signups).find((x) => x.id === id);

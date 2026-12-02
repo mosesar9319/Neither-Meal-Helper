@@ -197,6 +197,21 @@ describe('local demo API', () => {
     expect((await localApi.admin.listSignups(slug))[0].remindedAt).toBeNull();
   });
 
+  it('moves a board and its cooks together', async () => {
+    const { slug, manageToken } = await localApi.createBoard(input());
+    await localApi.admin.review(slug, 'approved', '');
+    const a = await localApi.signUp(slug, { ...contact, date: start, slot: 'dinner' });
+    await localApi.admin.setReminded(a.signupId, true);
+    await localApi.admin.updateBoardMove(slug, { ...input(), startDate: addDays(start, 7), endDate: addDays(start, 13) }, [
+      { id: a.signupId, date: addDays(start, 7) },
+    ]);
+    expect((await localApi.getManage(manageToken)).board.startDate).toBe(addDays(start, 7));
+    const s = (await localApi.admin.listSignups(slug))[0];
+    expect(s.date).toBe(addDays(start, 7));
+    expect(s.remindedAt).toBeNull();
+    expect(await code(localApi.admin.updateBoardMove(slug, input(), [{ id: a.signupId, date: addDays(start, 40) }]))).toBe('invalid');
+  });
+
   it('rejects bad boards', async () => {
     expect(await code(localApi.createBoard({ ...input(), familyName: ' ' }))).toBe('invalid');
     expect(await code(localApi.createBoard({ ...input(), endDate: addDays(start, -1) }))).toBe('invalid');
