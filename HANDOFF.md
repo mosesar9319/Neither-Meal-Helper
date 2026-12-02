@@ -29,12 +29,13 @@ Live site: **https://neighborly-meal-circle.netlify.app**
 
 ## Moving a board's dates moves the cooks too (2026-12-02)
 
-- Owner's request: when an admin changes a board's first day in "עריכה", every upcoming cook moves by the same
-  number of days (6.12 → 13.12 keeps the weekday). If the new day is **Shabbat**, the meal goes to the **Sunday
-  after**, or else the **Thursday before**; a closed holiday or a full day goes to the nearest open day with room.
-  A meal with nowhere to go is flagged in the form. The form shows each cook's old and new day, with a switch to
-  change the dates without moving anyone. Past meals don't move. Moved meals get the reminder again and their
-  "מתוזכרת" tick cleared. Admins only; no emails.
+- Owner's request: when an admin changes a board's first day in "עריכה", every upcoming cook **keeps their
+  weekday**: Sunday's cook goes to the Sunday in the new dates (the one closest to "the same number of days
+  later"), Monday's to the Monday, and so on. Meals are **never moved onto Friday or Shabbat**. If that weekday has
+  no free place in the new dates, the meal goes to the nearest open weekday (marked in the form); if there's
+  nowhere, it's flagged. A cook whose day stays the same isn't listed. The form shows each cook's old and new day,
+  with a switch to change the dates without moving anyone. Past meals don't move. Moved meals get the reminder
+  again and their "מתוזכרת" tick cleared. Admins only; no emails.
 - Planning is in `src/lib/shift.ts` (tests: `tests/shift.test.ts`). Saving uses `meal_admin_update_board_move`
   (migration `20261202000000_admin_move_board_with_cooks.sql`, **applied live**), which saves the board and all
   moves together (tests: `tests/sql/admin_move_board.test.sql`).

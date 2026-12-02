@@ -150,7 +150,7 @@ function EditBoardDialog({ r, onClose, onSaved }: { r: AdminRequest; onClose: ()
               checked={moveCooks}
               onChange={setMoveCooks}
               label={f('moveCooksLabel', { n: moves.length })}
-              hint={f(delta > 0 ? 'moveCooksHintLater' : 'moveCooksHintEarlier', { days: Math.abs(delta) })}
+              hint={t.moveCooksHint}
             />
             {moveCooks && (
               <ul className="space-y-1.5 text-sm">

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { planShift, type ShiftBoard } from '../src/lib/shift';
 import type { Signup } from '../src/lib/types';
 
-// 2026-12-06 is a Sunday; 2026-12-12 and 2026-12-19 are Shabbat.
+// 2026-12-06 is a Sunday; 2026-12-11 is a Friday and 2026-12-12 Shabbat.
 const today = '2026-12-02';
 const cook = (id: string, date: string, slot: Signup['slot'] = 'dinner'): Signup => ({
   id, date, slot, name: id, dish: '', phone: '050', email: 'a@example.com', note: '', createdAt: `2026-12-01T00:00:0${id.length}Z`,
@@ -10,48 +10,51 @@ const cook = (id: string, date: string, slot: Signup['slot'] = 'dinner'): Signup
 const board = (startDate: string, endDate: string, extra: Partial<ShiftBoard> = {}): ShiftBoard => ({
   startDate, endDate, slots: ['dinner'], perSlot: 1, blockedDates: [], ...extra,
 });
+const result = (moves: ReturnType<typeof planShift>) => moves.map((m) => [m.id, m.to, m.adjusted, m.problem]);
 
 describe('moving the cooks with the dates', () => {
-  it('moves everyone by the same number of days (a week keeps the weekday)', () => {
+  it('keeps everyone on their weekday: a week later is the same day next week', () => {
     const moves = planShift([cook('ruth', '2026-12-06'), cook('dina', '2026-12-07')], '2026-12-06', board('2026-12-13', '2026-12-18'), today);
-    expect(moves.map((m) => [m.id, m.from, m.to, m.adjusted, m.problem])).toEqual([
-      ['ruth', '2026-12-06', '2026-12-13', false, false],
-      ['dina', '2026-12-07', '2026-12-14', false, false],
+    expect(result(moves)).toEqual([
+      ['ruth', '2026-12-13', false, false],
+      ['dina', '2026-12-14', false, false],
     ]);
   });
 
-  it('moves a meal that lands on Shabbat to the Sunday after', () => {
-    // Thursday 10.12 + 2 days = Shabbat 12.12 -> Sunday 13.12.
-    const moves = planShift([cook('ruth', '2026-12-10')], '2026-12-06', board('2026-12-08', '2026-12-15'), today);
-    expect(moves[0]).toMatchObject({ to: '2026-12-13', adjusted: true, problem: false });
+  it("Sunday's cook goes to the Sunday in the new dates, whatever the number of days", () => {
+    // Board 6–11 moves to 8–13 (+2 days). Sunday 6 -> Sunday 13; Thursday 10 stays on Thursday 10 (not listed).
+    const moves = planShift([cook('ruth', '2026-12-06'), cook('miriam', '2026-12-10')], '2026-12-06', board('2026-12-08', '2026-12-13'), today);
+    expect(result(moves)).toEqual([['ruth', '2026-12-13', false, false]]);
   });
 
-  it('uses the Thursday before when the Sunday after is taken or outside the dates', () => {
-    // Shabbat 12.12 is the last-but-one day; Sunday 13.12 is outside the new dates -> Thursday 10.12.
-    const moves = planShift([cook('ruth', '2026-12-10')], '2026-12-06', board('2026-12-08', '2026-12-12'), today);
-    expect(moves[0]).toMatchObject({ to: '2026-12-10', adjusted: true });
+  it('never moves a meal onto Friday or Shabbat when the weekday is missing', () => {
+    // New dates Wednesday 9 – Shabbat 12 (+3 days) have no Sunday: the nearest open weekday is Wednesday 9.
+    const moves = planShift([cook('ruth', '2026-12-06')], '2026-12-06', board('2026-12-09', '2026-12-12'), today);
+    expect(result(moves)).toEqual([['ruth', '2026-12-09', true, false]]);
+    // Wednesday 9 and Thursday 10 taken by cooks who keep their days: Friday 11 and Shabbat 12 are never used -> nowhere.
+    const full = planShift(
+      [cook('ruth', '2026-12-06'), cook('w', '2026-12-02'), cook('th', '2026-12-03')],
+      '2026-12-02', board('2026-12-09', '2026-12-12'), today);
+    expect(full.find((m) => m.id === 'ruth')).toMatchObject({ problem: true });
   });
 
-  it('moves a meal whose new day is already full to the nearest day with room', () => {
-    // +2 days: Thursday 10.12 -> Shabbat 12.12 -> Sunday 13.12; then Friday 11.12 -> Sunday 13.12, now full -> Monday 14.12.
-    const busy = planShift([cook('a', '2026-12-10'), cook('bb', '2026-12-11')], '2026-12-06', board('2026-12-08', '2026-12-20'), today);
-    expect(busy.map((m) => [m.to, m.adjusted])).toEqual([
-      ['2026-12-13', true],
-      ['2026-12-14', true],
+  it('uses the nearest open weekday when that weekday is already taken or closed', () => {
+    // Two Sunday cooks, one place: the first takes Sunday 13, the second the nearest open weekday, Monday 14.
+    const busy = planShift([cook('a', '2026-12-06'), cook('bb', '2026-12-06')], '2026-12-06', board('2026-12-13', '2026-12-18'), today);
+    expect(result(busy)).toEqual([
+      ['a', '2026-12-13', false, false],
+      ['bb', '2026-12-14', true, false],
     ]);
-  });
-
-  it('moves a meal off a closed holiday to the nearest open day', () => {
-    const moves = planShift([cook('ruth', '2026-12-07')], '2026-12-06', board('2026-12-13', '2026-12-18', { blockedDates: ['2026-12-14'] }), today);
-    expect(moves[0]).toMatchObject({ to: '2026-12-15', adjusted: true });
+    const closed = planShift([cook('ruth', '2026-12-07')], '2026-12-06', board('2026-12-13', '2026-12-18', { blockedDates: ['2026-12-14'] }), today);
+    // Monday 14 is closed: Sunday 13 and Tuesday 15 are equally near; the earlier one is used.
+    expect(result(closed)).toEqual([['ruth', '2026-12-13', true, false]]);
   });
 
   it('flags a meal that has nowhere to go, and leaves past meals alone', () => {
-    const moves = planShift([cook('past', '2026-11-30'), cook('ruth', '2026-12-10')], '2026-11-29', board('2026-12-01', '2026-12-12'), today);
-    // Only the upcoming meal moves; Thursday 10.12 + 2 = Shabbat 12.12, Sunday 13.12 outside, Thursday 10.12 fits.
-    expect(moves.map((m) => m.id)).toEqual(['ruth']);
-    const stuck = planShift([cook('ruth', '2026-12-10')], '2026-12-06', board('2026-12-12', '2026-12-12'), today);
-    expect(stuck[0]).toMatchObject({ to: '2026-12-16', problem: true });
+    const moves = planShift([cook('past', '2026-11-30'), cook('ruth', '2026-12-06')], '2026-11-29', board('2026-12-06', '2026-12-10'), today);
+    expect(moves.map((m) => m.id)).toEqual([]); // ruth stays on Sunday 6; the past meal doesn't move
+    const stuck = planShift([cook('ruth', '2026-12-06')], '2026-12-06', board('2026-12-11', '2026-12-12'), today);
+    expect(stuck[0]).toMatchObject({ id: 'ruth', problem: true });
   });
 
   it('does nothing when the first day stays the same', () => {
