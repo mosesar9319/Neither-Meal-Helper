@@ -27,6 +27,15 @@ describe('moving the cooks with the dates', () => {
     expect(result(moves)).toEqual([['ruth', '2026-12-13', false, false]]);
   });
 
+  it("Friday's cook goes to the Friday in the new dates", () => {
+    // Friday 4.12 -> a week later: Friday 11.12.
+    const moves = planShift([cook('ruth', '2026-12-04'), cook('dina', '2026-12-06')], '2026-12-04', board('2026-12-11', '2026-12-16'), '2026-12-02');
+    expect(result(moves)).toEqual([
+      ['ruth', '2026-12-11', false, false],
+      ['dina', '2026-12-13', false, false],
+    ]);
+  });
+
   it('never moves a meal onto Friday or Shabbat when the weekday is missing', () => {
     // New dates Wednesday 9 – Shabbat 12 (+3 days) have no Sunday: the nearest open weekday is Wednesday 9.
     const moves = planShift([cook('ruth', '2026-12-06')], '2026-12-06', board('2026-12-09', '2026-12-12'), today);

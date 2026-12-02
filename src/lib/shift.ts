@@ -4,9 +4,9 @@ import type { MealSlot, Signup } from './types';
 /**
  * When an admin moves a board's dates, the cooks move with them (owner's request, 2026-12-02):
  * everyone keeps their weekday — Sunday's cook goes to the Sunday in the new dates, Monday's to the Monday,
- * and so on (the one closest to "the same number of days later"). Meals are never moved onto a Friday or
- * Shabbat. If that weekday has no open place in the new dates, the meal goes to the nearest open weekday and
- * is marked; if there's nowhere at all, it's reported so the admin can fix it.
+ * Friday's to the Friday, and so on (the one closest to "the same number of days later"). If that weekday has
+ * no open place in the new dates, the meal goes to the nearest open day that isn't Friday or Shabbat, and is
+ * marked; if there's nowhere at all, it's reported so the admin can fix it.
  */
 export interface ShiftBoard {
   startDate: string;
