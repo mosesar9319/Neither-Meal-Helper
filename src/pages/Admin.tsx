@@ -29,7 +29,7 @@ import { computeBlockedDates, computeDays } from '../lib/schedule';
 import { planShift } from '../lib/shift';
 import type { AdminEntry, AdminMeal, AdminRequest, BoardInput, BoardStatus, MealSlot, Signup } from '../lib/types';
 
-type Tab = BoardStatus | 'meals' | 'admins';
+type Tab = 'boards' | 'meals' | 'admins';
 
 // ---------------------------------------------------------------- edit everything on a request (admins)
 
@@ -783,13 +783,144 @@ function RequestList({ status, onCount }: { status: BoardStatus; onCount: (n: nu
   );
 }
 
-// ---------------------------------------------------------------- all meals, in date order (admins)
+// ---------------------------------------------------------------- boards: pending / active / declined and offline
+
+type BoardFilter = 'pending' | 'approved' | 'archive';
+
+function Boards({ pendingCount, onPendingCount }: { pendingCount: number | null; onPendingCount: (n: number) => void }) {
+  const { t } = useI18n();
+  // Open on the waiting requests when there are any, otherwise on the active boards.
+  const [filter, setFilter] = useState<BoardFilter | null>(null);
+  const shown: BoardFilter = filter ?? (pendingCount ? 'pending' : 'approved');
+  const noop = useCallback(() => {}, []);
+  const filters: { id: BoardFilter; label: string; badge?: number | null }[] = [
+    { id: 'pending', label: t.tabPending, badge: pendingCount },
+    { id: 'approved', label: t.filterActive },
+    { id: 'archive', label: t.filterArchive },
+  ];
+  return (
+    <div className="space-y-5">
+      <div role="radiogroup" aria-label={t.tabBoards} className="flex flex-wrap gap-2">
+        {filters.map((x) => (
+          <button
+            key={x.id}
+            type="button"
+            role="radio"
+            aria-checked={shown === x.id}
+            onClick={() => setFilter(x.id)}
+            className={cx(
+              'inline-flex h-9 items-center gap-1.5 rounded-full border px-3.5 text-sm font-medium transition-colors',
+              shown === x.id ? 'border-primary bg-primary-soft text-primary' : 'border-line bg-surface text-muted hover:bg-surface-2 hover:text-ink',
+            )}
+          >
+            {x.label}
+            {!!x.badge && <span className="rounded-full bg-primary px-1.5 text-xs text-primary-ink">{x.badge}</span>}
+          </button>
+        ))}
+      </div>
+      {shown === 'archive' ? (
+        <div className="space-y-8">
+          <section className="space-y-3">
+            <h2 className="text-xl font-bold">{t.tabDeclined}</h2>
+            <RequestList status="declined" onCount={noop} />
+          </section>
+          <section className="space-y-3">
+            <h2 className="text-xl font-bold">{t.tabOffline}</h2>
+            <RequestList status="offline" onCount={noop} />
+          </section>
+        </div>
+      ) : (
+        <RequestList key={shown} status={shown} onCount={shown === 'pending' ? onPendingCount : noop} />
+      )}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- all meals, family by family (admins)
+
+/** One family's week of meals: a card that opens to show its days and cooks (owner's request). */
+function FamilyMeals({ meals, open, onToggle, onChanged }: { meals: AdminMeal[]; open: boolean; onToggle: () => void; onChanged: () => void }) {
+  const { t, f, lang } = useI18n();
+  const board = meals[0].board;
+  const today = todayISO();
+  const tomorrow = addDays(today, 1);
+  const todays = meals.filter((m) => m.date === today);
+  const todaysDone = todays.filter((m) => m.remindedAt).length;
+  const byDate = new Map<string, AdminMeal[]>();
+  for (const m of meals) byDate.set(m.date, [...(byDate.get(m.date) ?? []), m]);
+  return (
+    <Card as="li" className="overflow-hidden">
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={onToggle}
+        className="flex w-full items-center justify-between gap-3 px-4 py-4 text-start hover:bg-surface-2/50 sm:px-5"
+      >
+        <span className="min-w-0 space-y-1">
+          <span className="block text-lg font-bold">{f('familyLabel', { name: board.familyName })}</span>
+          <span className="flex flex-wrap items-center gap-2 text-sm text-muted">
+            {formatRange(board.startDate, board.endDate, lang)} · {f('mealsCount', { n: meals.length })}
+            {todays.length > 0 && (
+              <Badge tone={todaysDone < todays.length ? 'warn' : 'accent'}>{f('todayReminded', { done: todaysDone, total: todays.length })}</Badge>
+            )}
+          </span>
+        </span>
+        <ChevronDown className={cx('size-5 shrink-0 text-muted transition-transform', open && 'rotate-180')} aria-hidden />
+      </button>
+      {open && (
+        <div className="space-y-4 border-t border-line px-4 pb-4 pt-3 sm:px-5">
+          <Link to={`/b/${board.slug}`} className={buttonClass('ghost', 'sm')}>
+            <ExternalLink className="size-4" aria-hidden />
+            {t.viewBoard}
+          </Link>
+          {[...byDate.entries()].map(([date, dayMeals]) => (
+            <section key={date} aria-label={formatDate(date, lang)}>
+              <h3 className={cx('mb-1 flex items-center gap-2 font-sans text-base font-semibold', date < today && 'text-muted')}>
+                {formatDate(date, lang)}
+                {date === today && <Badge tone="primary">{t.today}</Badge>}
+                {date === tomorrow && <Badge tone="accent">{t.tomorrow}</Badge>}
+              </h3>
+              <div className="divide-y divide-line">
+                {dayMeals.map((m) => (
+                  <div
+                    key={m.id}
+                    className={cx(
+                      'flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3',
+                      date < today && 'opacity-60',
+                      // Today's meals that nobody has reminded yet stand out.
+                      date === today && !m.remindedAt && '-mx-4 bg-warn-soft/60 px-4 sm:-mx-5 sm:px-5',
+                    )}
+                  >
+                    <div className="min-w-0 space-y-0.5">
+                      <p className="flex flex-wrap items-center gap-2">
+                        <Badge tone="neutral">{SLOT_LABELS[lang][m.slot]}</Badge>
+                        {offSchedule(m.board, m) && <Badge tone="warn">{t.outsideSchedule}</Badge>}
+                        {date === today && !m.remindedAt && <Badge tone="warn">{t.notRemindedYet}</Badge>}
+                      </p>
+                      <CookContact s={m} />
+                      {m.dish && <p className="text-sm text-muted">{m.dish}</p>}
+                      <div className="pt-1.5">
+                        <RemindedCheck s={m} onChanged={onChanged} />
+                      </div>
+                    </div>
+                    <SignupActions board={m.board} s={m} list={meals} onChanged={onChanged} />
+                  </div>
+                ))}
+              </div>
+            </section>
+          ))}
+        </div>
+      )}
+    </Card>
+  );
+}
 
 function AllMeals() {
-  const { t, f, lang } = useI18n();
+  const { t, f } = useI18n();
   const [query, setQuery] = useState('');
   const [list, setList] = useState<AdminMeal[] | null>(null);
   const [error, setError] = useState(false);
+  const [openSlugs, setOpenSlugs] = useState<Set<string>>(new Set());
   const load = useCallback(async () => {
     try {
       // Past meals stay in the list too (owner's request), faded.
@@ -804,15 +935,26 @@ function AllMeals() {
   }, [load]);
 
   const today = todayISO();
-  const tomorrow = addDays(today, 1);
   const q = query.trim().toLowerCase();
   const shown = (list ?? []).filter(
     (m) => !q || [m.board.familyName, m.name, m.phone, m.email, m.dish].some((x) => x.toLowerCase().includes(q)),
   );
-  const byDate = new Map<string, AdminMeal[]>();
-  for (const m of shown) byDate.set(m.date, [...(byDate.get(m.date) ?? []), m]);
+  // One entry per family. Families with meals still to come first (soonest first), then finished ones.
+  const families = new Map<string, AdminMeal[]>();
+  for (const m of shown) families.set(m.board.slug, [...(families.get(m.board.slug) ?? []), m]);
+  const nextMeal = (meals: AdminMeal[]) => meals.find((m) => m.date >= today)?.date ?? '9999';
+  const ordered = [...families.values()].sort(
+    (a, b) => nextMeal(a).localeCompare(nextMeal(b)) || b[0].board.startDate.localeCompare(a[0].board.startDate),
+  );
   const todays = (list ?? []).filter((m) => m.date === today);
   const todaysDone = todays.filter((m) => m.remindedAt).length;
+  const toggle = (slug: string) =>
+    setOpenSlugs((prev) => {
+      const next = new Set(prev);
+      if (next.has(slug)) next.delete(slug);
+      else next.add(slug);
+      return next;
+    });
 
   return (
     <div className="space-y-5">
@@ -821,7 +963,7 @@ function AllMeals() {
           <Search className="pointer-events-none absolute start-3.5 top-1/2 size-4 -translate-y-1/2 text-muted" aria-hidden />
           <TextInput type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t.mealsSearch} aria-label={t.mealsSearch} className="ps-10" />
         </div>
-        {list && <p className="text-sm text-muted">{f('mealsCount', { n: shown.length })}</p>}
+        {list && <p className="text-sm text-muted">{f('familiesCount', { n: ordered.length })}</p>}
         {todays.length > 0 && (
           <p className={cx('text-sm font-medium', todaysDone < todays.length ? 'text-warn' : 'text-accent')}>
             {f('todayReminded', { done: todaysDone, total: todays.length })}
@@ -833,48 +975,16 @@ function AllMeals() {
         <p className="py-10 text-center text-danger">{t.error}</p>
       ) : !list ? (
         <LoadingState />
-      ) : shown.length === 0 ? (
+      ) : ordered.length === 0 ? (
         <Card className="p-10 text-center text-muted">{list.length ? t.noMealsMatch : t.noMeals}</Card>
       ) : (
-        [...byDate.entries()].map(([date, meals]) => (
-          <section key={date} aria-label={formatDate(date, lang)}>
-            <h2 className={cx('mb-2 flex items-center gap-2 text-lg font-bold', date < today && 'text-muted')}>
-              {formatDate(date, lang)}
-              {date === today && <Badge tone="primary">{t.today}</Badge>}
-              {date === tomorrow && <Badge tone="accent">{t.tomorrow}</Badge>}
-            </h2>
-            <Card as="div" className="divide-y divide-line px-4 sm:px-5">
-              {meals.map((m) => (
-                <div
-                  key={m.id}
-                  className={cx(
-                    'flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3',
-                    date < today && 'opacity-60',
-                    // Today's meals that nobody has reminded yet stand out.
-                    date === today && !m.remindedAt && '-mx-4 bg-warn-soft/60 px-4 sm:-mx-5 sm:px-5',
-                  )}
-                >
-                  <div className="min-w-0 space-y-0.5">
-                    <p className="flex flex-wrap items-center gap-2">
-                      <Badge tone="neutral">{SLOT_LABELS[lang][m.slot]}</Badge>
-                      <Link to={`/b/${m.board.slug}`} className="font-semibold underline-offset-4 hover:underline">
-                        {f('familyLabel', { name: m.board.familyName })}
-                      </Link>
-                      {offSchedule(m.board, m) && <Badge tone="warn">{t.outsideSchedule}</Badge>}
-                      {date === today && !m.remindedAt && <Badge tone="warn">{t.notRemindedYet}</Badge>}
-                    </p>
-                    <CookContact s={m} />
-                    {m.dish && <p className="text-sm text-muted">{m.dish}</p>}
-                    <div className="pt-1.5">
-                      <RemindedCheck s={m} onChanged={load} />
-                    </div>
-                  </div>
-                  <SignupActions board={m.board} s={m} list={(list ?? []).filter((x) => x.board.slug === m.board.slug)} onChanged={load} />
-                </div>
-              ))}
-            </Card>
-          </section>
-        ))
+        <ul className="space-y-3">
+          {ordered.map((meals) => {
+            const slug = meals[0].board.slug;
+            // While searching, matching families open by themselves.
+            return <FamilyMeals key={slug} meals={meals} open={!!q || openSlugs.has(slug)} onToggle={() => toggle(slug)} onChanged={load} />;
+          })}
+        </ul>
       )}
     </div>
   );
@@ -971,7 +1081,7 @@ export function Admin() {
   const { t, f } = useI18n();
   useTitle(t.adminTitle);
   const [state, setState] = useState<{ loading: boolean; email: string | null; isAdmin: boolean }>({ loading: true, email: null, isAdmin: false });
-  const [tab, setTab] = useState<Tab>('pending');
+  const [tab, setTab] = useState<Tab>('boards');
   const [pendingCount, setPendingCount] = useState<number | null>(null);
 
   const refresh = useCallback(async () => {
@@ -991,7 +1101,10 @@ export function Admin() {
   }, [refresh]);
 
   const onPendingCount = useCallback((n: number) => setPendingCount(n), []);
-  const onOtherCount = useCallback(() => {}, []);
+  // How many requests are waiting, for the badge on "Boards" (and to open there first).
+  useEffect(() => {
+    if (state.isAdmin) api.admin.listRequests('pending').then((r) => setPendingCount(r.length), () => setPendingCount(0));
+  }, [state.isAdmin]);
 
   if (state.loading) return <LoadingState />;
   if (!state.email) return <Navigate to="/login?next=/admin" replace />;
@@ -1016,10 +1129,7 @@ export function Admin() {
   }
 
   const tabs: { id: Tab; label: string; badge?: number | null }[] = [
-    { id: 'pending', label: t.tabPending, badge: pendingCount },
-    { id: 'approved', label: t.tabApproved },
-    { id: 'declined', label: t.tabDeclined },
-    { id: 'offline', label: t.tabOffline },
+    { id: 'boards', label: t.tabBoards, badge: pendingCount },
     { id: 'meals', label: t.tabMeals },
     { id: 'admins', label: t.tabAdmins },
   ];
@@ -1069,8 +1179,10 @@ export function Admin() {
           <Admins me={state.email} />
         ) : tab === 'meals' ? (
           <AllMeals />
+        ) : pendingCount === null ? (
+          <LoadingState />
         ) : (
-          <RequestList key={tab} status={tab} onCount={tab === 'pending' ? onPendingCount : onOtherCount} />
+          <Boards pendingCount={pendingCount} onPendingCount={onPendingCount} />
         )}
       </div>
     </Page>

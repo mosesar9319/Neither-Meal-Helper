@@ -27,6 +27,13 @@ Live site: **https://neighborly-meal-circle.netlify.app**
   `meal_admin_remove_signup`; admin-only, not callable by visitors) is **applied live**. Tests:
   `tests/sql/admin_signups.test.sql`, `tests/localApi.test.ts`.
 
+## Admin page: three tabs, meals by family (2026-12-15)
+
+Owner: "too many tabs" and "show me each family individually, and if I want to go into a family, I can choose which one".
+- Tabs are now **לוחות / כל הארוחות / מנהלים**. "לוחות" has a filter row: ממתינות (count badge; the page opens here when requests are waiting, otherwise on פעילים), פעילים, נדחו / הוסרו (declined and taken-offline together, under two headings).
+- "כל הארוחות" shows one closed card per family (dates, number of meals, today's reminded count). Tapping a card opens that family's whole week: days, cooks, phones, dish, the Reminded box and the move/edit/remove buttons. Tap again to close. While searching, matching families open by themselves.
+- No database change.
+
 ## Moving a board's dates moves the cooks too (2026-12-02)
 
 - Owner's request: when an admin changes a board's first day in "עריכה", every upcoming cook **keeps their
