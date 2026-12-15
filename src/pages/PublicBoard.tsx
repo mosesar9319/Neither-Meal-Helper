@@ -18,7 +18,7 @@ import { ApiError, api } from '../lib/api';
 import { formatDate, formatRange, todayISO } from '../lib/dates';
 import { device } from '../lib/device';
 import { SLOT_LABELS, useI18n } from '../lib/i18n';
-import { buildBoardDays, type DaySlots } from '../lib/schedule';
+import { boardFinished, buildBoardDays, type DaySlots } from '../lib/schedule';
 import { absoluteUrl, whatsappUrl } from '../lib/share';
 import type { MealSlot, PrivateDetails, PublicBoardData } from '../lib/types';
 import { useAsync } from '../lib/useAsync';
@@ -129,6 +129,7 @@ export function PublicBoard() {
   if (loading && !data) return <LoadingState />;
   if (error || !data) return <NotFoundState />;
 
+  const finished = boardFinished(data.board, todayISO());
   const url = absoluteUrl(`/b/${slug}`);
   const shareText = `${f('shareText', { name: data.board.familyName })}\n${url}`;
 
@@ -149,15 +150,32 @@ export function PublicBoard() {
               </p>
             )}
           </div>
+          {finished && (
+            <div role="status" className="space-y-2 rounded-3xl border border-accent/40 bg-accent-soft p-4">
+              <p className="flex items-center gap-2 text-lg font-bold text-accent">
+                <CheckCircle2 className="size-5 shrink-0" aria-hidden />
+                {t.boardFinished}
+              </p>
+              <p className="text-[15px]">{t.boardFinishedThanks}</p>
+              <p className="text-sm text-muted">
+                {t.boardFinishedAgain}{' '}
+                <Link to="/new" className="font-medium text-primary underline underline-offset-4">
+                  {t.startBoard}
+                </Link>
+              </p>
+            </div>
+          )}
           <BoardSummary board={data.board} />
           <Card className="space-y-4 p-4">
             <BoardProgress days={days} />
-            <div className="flex flex-wrap gap-2">
-              <a href={whatsappUrl(shareText)} target="_blank" rel="noreferrer" className={buttonClass('whatsapp', 'sm')}>
-                <Share2 className="size-4" aria-hidden />
-                {t.shareWhatsapp}
-              </a>
-            </div>
+            {!finished && (
+              <div className="flex flex-wrap gap-2">
+                <a href={whatsappUrl(shareText)} target="_blank" rel="noreferrer" className={buttonClass('whatsapp', 'sm')}>
+                  <Share2 className="size-4" aria-hidden />
+                  {t.shareWhatsapp}
+                </a>
+              </div>
+            )}
           </Card>
         </aside>
         <section aria-label={t.viewCalendar}>

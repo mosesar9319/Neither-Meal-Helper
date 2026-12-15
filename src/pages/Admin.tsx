@@ -25,7 +25,7 @@ import {
 import { ApiError, api } from '../lib/api';
 import { addDays, diffDays, formatDate, formatRange, todayISO } from '../lib/dates';
 import { SLOT_LABELS, useI18n } from '../lib/i18n';
-import { computeBlockedDates, computeDays } from '../lib/schedule';
+import { boardFinished, computeBlockedDates, computeDays } from '../lib/schedule';
 import { planShift } from '../lib/shift';
 import type { AdminEntry, AdminMeal, AdminRequest, BoardInput, BoardStatus, MealSlot, Signup } from '../lib/types';
 
@@ -587,7 +587,12 @@ function RequestCard({ r, onChanged }: { r: AdminRequest; onChanged: () => void 
             {r.reviewedBy && ` · ${f('reviewedBy', { email: r.reviewedBy })}`}
           </p>
         </div>
-        {r.status === 'approved' && <Badge tone="accent">{f('signupCount', { n: r.signupCount })}</Badge>}
+        {r.status === 'approved' && (
+          <span className="flex flex-wrap gap-2">
+            {boardFinished(r, todayISO()) && <Badge tone="neutral">{t.finishedBadge}</Badge>}
+            <Badge tone="accent">{f('signupCount', { n: r.signupCount })}</Badge>
+          </span>
+        )}
       </div>
 
       <p className="text-[15px]">
@@ -752,20 +757,23 @@ function RequestCard({ r, onChanged }: { r: AdminRequest; onChanged: () => void 
   );
 }
 
-function RequestList({ status, onCount }: { status: BoardStatus; onCount: (n: number) => void }) {
+function RequestList({ status, onCount, finished }: { status: BoardStatus; onCount: (n: number) => void; finished?: boolean }) {
   const { t } = useI18n();
   const [list, setList] = useState<AdminRequest[] | null>(null);
   const [error, setError] = useState(false);
   const load = useCallback(async () => {
     try {
-      const rows = await api.admin.listRequests(status);
+      const today = todayISO();
+      const all = await api.admin.listRequests(status);
+      // Approved boards split into "active" and "finished" (last day passed) by date alone.
+      const rows = finished === undefined ? all : all.filter((r) => boardFinished(r, today) === finished);
       setList(rows);
       onCount(rows.length);
       setError(false);
     } catch {
       setError(true);
     }
-  }, [status, onCount]);
+  }, [status, onCount, finished]);
   useEffect(() => {
     setList(null);
     load();
@@ -785,7 +793,7 @@ function RequestList({ status, onCount }: { status: BoardStatus; onCount: (n: nu
 
 // ---------------------------------------------------------------- boards: pending / active / declined and offline
 
-type BoardFilter = 'pending' | 'approved' | 'archive';
+type BoardFilter = 'pending' | 'approved' | 'finished' | 'archive';
 
 function Boards({ pendingCount, onPendingCount }: { pendingCount: number | null; onPendingCount: (n: number) => void }) {
   const { t } = useI18n();
@@ -796,6 +804,7 @@ function Boards({ pendingCount, onPendingCount }: { pendingCount: number | null;
   const filters: { id: BoardFilter; label: string; badge?: number | null }[] = [
     { id: 'pending', label: t.tabPending, badge: pendingCount },
     { id: 'approved', label: t.filterActive },
+    { id: 'finished', label: t.filterFinished },
     { id: 'archive', label: t.filterArchive },
   ];
   return (
@@ -829,8 +838,10 @@ function Boards({ pendingCount, onPendingCount }: { pendingCount: number | null;
             <RequestList status="offline" onCount={noop} />
           </section>
         </div>
+      ) : shown === 'pending' ? (
+        <RequestList key="pending" status="pending" onCount={onPendingCount} />
       ) : (
-        <RequestList key={shown} status={shown} onCount={shown === 'pending' ? onPendingCount : noop} />
+        <RequestList key={shown} status="approved" finished={shown === 'finished'} onCount={noop} />
       )}
     </div>
   );
@@ -860,6 +871,7 @@ function FamilyMeals({ meals, open, onToggle, onChanged }: { meals: AdminMeal[];
           <span className="block text-lg font-bold">{f('familyLabel', { name: board.familyName })}</span>
           <span className="flex flex-wrap items-center gap-2 text-sm text-muted">
             {formatRange(board.startDate, board.endDate, lang)} · {f('mealsCount', { n: meals.length })}
+            {boardFinished(board, today) && <Badge tone="neutral">{t.finishedBadge}</Badge>}
             {todays.length > 0 && (
               <Badge tone={todaysDone < todays.length ? 'warn' : 'accent'}>{f('todayReminded', { done: todaysDone, total: todays.length })}</Badge>
             )}

@@ -32,6 +32,7 @@ Live site: **https://neighborly-meal-circle.netlify.app**
 Owner: "too many tabs" and "show me each family individually, and if I want to go into a family, I can choose which one".
 - Tabs are now **לוחות / כל הארוחות / מנהלים**. "לוחות" has a filter row: ממתינות (count badge; the page opens here when requests are waiting, otherwise on פעילים), פעילים, נדחו / הוסרו (declined and taken-offline together, under two headings).
 - "כל הארוחות" shows one closed card per family (dates, number of meals, today's reminded count). Tapping a card opens that family's whole week: days, cooks, phones, dish, the Reminded box and the move/edit/remove buttons. Tap again to close. While searching, matching families open by themselves.
+- **Finished weeks:** once a board's last day has passed it is "finished" automatically (by date, `boardFinished` in `src/lib/schedule.ts`). The public page shows a green "השבוע הסתיים ✓" sign with thanks and a link to open a new request, and hides the WhatsApp share; past days already take no cooks. In admin it moves from פעילים to a new הסתיימו filter, and gets a "הסתיים ✓" badge in כל הארוחות (finished families sink to the bottom). Wanting meals again means a new request; an admin can still extend the dates by editing.
 - No database change.
 
 ## Moving a board's dates moves the cooks too (2026-12-02)
