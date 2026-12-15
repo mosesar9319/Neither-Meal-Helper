@@ -475,7 +475,8 @@ function CookContact({ s }: { s: Signup }) {
 function SignupsSection({ r, onChanged }: { r: AdminRequest; onChanged: () => void }) {
   const { t, f, lang } = useI18n();
   const toast = useToast();
-  const [open, setOpen] = useState(false);
+  // Opening a family shows its whole week straight away (owner's request).
+  const [open, setOpen] = useState(true);
   const [list, setList] = useState<Signup[] | null>(null);
 
   const load = useCallback(async () => {
@@ -559,6 +560,7 @@ function RequestCard({ r, onChanged }: { r: AdminRequest; onChanged: () => void 
   const [declining, setDeclining] = useState(false);
   const [editingBoard, setEditingBoard] = useState(false);
   const [note, setNote] = useState(r.reviewNote);
+  const [open, setOpen] = useState(false);
   const days = computeDays(r);
   const openDays = days.filter((d) => !r.blockedDates.includes(d.date)).length;
 
@@ -578,181 +580,193 @@ function RequestCard({ r, onChanged }: { r: AdminRequest; onChanged: () => void 
   };
 
   return (
-    <Card as="li" className="space-y-4 p-5 sm:p-6">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
+    <Card as="li" className="overflow-hidden">
+      {/* Closed, a board is just the family's name (owner's request); tap to see everything. */}
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen((o) => !o)}
+        className="flex w-full items-center justify-between gap-3 px-5 py-4 text-start hover:bg-surface-2/50 sm:px-6"
+      >
+        <span className="min-w-0 space-y-1">
+          <span className="block text-xl font-bold">{f('familyLabel', { name: r.familyName })}</span>
+          <span className="flex flex-wrap items-center gap-2 text-sm text-muted">
+            {formatRange(r.startDate, r.endDate, lang)}
+            {r.status === 'approved' && boardFinished(r, todayISO()) && <Badge tone="neutral">{t.finishedBadge}</Badge>}
+            {r.status === 'approved' && <Badge tone="accent">{f('signupCount', { n: r.signupCount })}</Badge>}
+          </span>
+        </span>
+        <ChevronDown className={cx('size-5 shrink-0 text-muted transition-transform', open && 'rotate-180')} aria-hidden />
+      </button>
+
+      {open && (
+        <div className="space-y-4 border-t border-line px-5 pb-5 pt-4 sm:px-6 sm:pb-6">
           <h3 className="text-2xl font-bold">{f('boardFor', { name: r.familyName })}</h3>
-          <p className="mt-1 text-sm text-muted">
+          <p className="-mt-3 text-sm text-muted">
             {f('sentOn', { date: formatDate(r.createdAt.slice(0, 10), lang) })}
             {r.reviewedBy && ` · ${f('reviewedBy', { email: r.reviewedBy })}`}
           </p>
-        </div>
-        {r.status === 'approved' && (
-          <span className="flex flex-wrap gap-2">
-            {boardFinished(r, todayISO()) && <Badge tone="neutral">{t.finishedBadge}</Badge>}
-            <Badge tone="accent">{f('signupCount', { n: r.signupCount })}</Badge>
-          </span>
-        )}
-      </div>
 
-      <p className="text-[15px]">
-        <strong className="font-medium">{formatRange(r.startDate, r.endDate, lang)}</strong> · {openDays} {t.days} ·{' '}
-        {r.slots.map((s) => SLOT_LABELS[lang][s]).join(', ')}
-        {r.perSlot > 1 && ` × ${r.perSlot}`}
-      </p>
+          <p className="text-[15px]">
+            <strong className="font-medium">{formatRange(r.startDate, r.endDate, lang)}</strong> · {openDays} {t.days} ·{' '}
+            {r.slots.map((s) => SLOT_LABELS[lang][s]).join(', ')}
+            {r.perSlot > 1 && ` × ${r.perSlot}`}
+          </p>
 
-      <BoardSummary board={r} />
+          <BoardSummary board={r} />
 
-      <dl className="grid gap-x-6 gap-y-2 rounded-2xl bg-surface-2/70 p-4 text-[15px] sm:grid-cols-2">
-        <div>
-          <dt className="text-xs text-muted">{t.organizer}</dt>
-          <dd>
-            {r.details.organizerName || t.none}
-            {r.private.organizerEmail && (
-              <>
-                {' · '}
-                <a href={`mailto:${r.private.organizerEmail}`} className="underline underline-offset-4">
-                  {r.private.organizerEmail}
-                </a>
-              </>
+          <dl className="grid gap-x-6 gap-y-2 rounded-2xl bg-surface-2/70 p-4 text-[15px] sm:grid-cols-2">
+            <div>
+              <dt className="text-xs text-muted">{t.organizer}</dt>
+              <dd>
+                {r.details.organizerName || t.none}
+                {r.private.organizerEmail && (
+                  <>
+                    {' · '}
+                    <a href={`mailto:${r.private.organizerEmail}`} className="underline underline-offset-4">
+                      {r.private.organizerEmail}
+                    </a>
+                  </>
+                )}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-xs text-muted">{t.contactPhone}</dt>
+              <dd>
+                {r.private.phone ? (
+                  <a href={`tel:${r.private.phone}`} dir="ltr" className="inline-flex items-center gap-1 underline underline-offset-4">
+                    <Phone className="size-3.5" aria-hidden />
+                    {r.private.phone}
+                  </a>
+                ) : (
+                  t.none
+                )}
+              </dd>
+            </div>
+            <div className="sm:col-span-2">
+              <dt className="text-xs text-muted">{t.address}</dt>
+              <dd>{r.private.address || t.none}</dd>
+              {r.private.instructions && <dd className="mt-1 text-sm whitespace-pre-line text-muted">{r.private.instructions}</dd>}
+            </div>
+          </dl>
+
+          {(r.status === 'approved' || r.status === 'offline' || r.signupCount > 0) && <SignupsSection r={r} onChanged={onChanged} />}
+
+          {r.reviewNote && r.status !== 'approved' && (
+            <p className="rounded-2xl bg-warn-soft px-4 py-3 text-sm text-warn">
+              <strong className="font-semibold">{t.adminNote}: </strong>
+              {r.reviewNote}
+            </p>
+          )}
+
+          <div className="flex flex-wrap items-center gap-2 border-t border-line pt-4">
+            {(r.status === 'pending' || r.status === 'declined') && (
+              <Button disabled={busy} onClick={() => review('approved', '', t.approvedToast)}>
+                <Check className="size-4" aria-hidden />
+                {t.approve}
+              </Button>
             )}
-          </dd>
-        </div>
-        <div>
-          <dt className="text-xs text-muted">{t.contactPhone}</dt>
-          <dd>
-            {r.private.phone ? (
-              <a href={`tel:${r.private.phone}`} dir="ltr" className="inline-flex items-center gap-1 underline underline-offset-4">
-                <Phone className="size-3.5" aria-hidden />
-                {r.private.phone}
-              </a>
-            ) : (
-              t.none
+            {r.status === 'offline' && (
+              <Button disabled={busy} onClick={() => review('approved', '', t.backOnlineToast)}>
+                <RotateCcw className="size-4" aria-hidden />
+                {t.putBackOnline}
+              </Button>
             )}
-          </dd>
-        </div>
-        <div className="sm:col-span-2">
-          <dt className="text-xs text-muted">{t.address}</dt>
-          <dd>{r.private.address || t.none}</dd>
-          {r.private.instructions && <dd className="mt-1 text-sm whitespace-pre-line text-muted">{r.private.instructions}</dd>}
-        </div>
-      </dl>
-
-      {(r.status === 'approved' || r.status === 'offline' || r.signupCount > 0) && <SignupsSection r={r} onChanged={onChanged} />}
-
-      {r.reviewNote && r.status !== 'approved' && (
-        <p className="rounded-2xl bg-warn-soft px-4 py-3 text-sm text-warn">
-          <strong className="font-semibold">{t.adminNote}: </strong>
-          {r.reviewNote}
-        </p>
-      )}
-
-      <div className="flex flex-wrap items-center gap-2 border-t border-line pt-4">
-        {(r.status === 'pending' || r.status === 'declined') && (
-          <Button disabled={busy} onClick={() => review('approved', '', t.approvedToast)}>
-            <Check className="size-4" aria-hidden />
-            {t.approve}
-          </Button>
-        )}
-        {r.status === 'offline' && (
-          <Button disabled={busy} onClick={() => review('approved', '', t.backOnlineToast)}>
-            <RotateCcw className="size-4" aria-hidden />
-            {t.putBackOnline}
-          </Button>
-        )}
-        {r.status === 'pending' && (
-          <Button variant="secondary" disabled={busy} onClick={() => setDeclining(true)}>
-            <X className="size-4" aria-hidden />
-            {t.decline}
-          </Button>
-        )}
-        {r.status === 'declined' && (
-          <Button variant="ghost" disabled={busy} onClick={() => review('pending', r.reviewNote, t.movedToast)}>
-            <Undo2 className="size-4" aria-hidden />
-            {t.moveToPending}
-          </Button>
-        )}
-        {r.status === 'approved' && (
-          <Button
-            variant="secondary"
-            disabled={busy}
-            onClick={async () => {
-              if (!(await confirm({ title: t.takeOffline, body: t.takeOfflineConfirm, confirmLabel: t.takeOffline }))) return;
-              await review('offline', r.reviewNote, t.offlineToast);
-            }}
-          >
-            <EyeOff className="size-4" aria-hidden />
-            {t.takeOffline}
-          </Button>
-        )}
-        {r.status === 'approved' && (
-          <Link to={`/b/${r.slug}`} className={buttonClass('ghost', 'md')}>
-            <ExternalLink className="size-4" aria-hidden />
-            {t.viewBoard}
-          </Link>
-        )}
-        <Button variant="secondary" disabled={busy} onClick={() => setEditingBoard(true)}>
-          <Pencil className="size-4" aria-hidden />
-          {t.editRequest}
-        </Button>
-        {r.manageToken && (
-          <Link to={`/m/${r.manageToken}`} className={buttonClass('ghost', 'md')}>
-            {t.organizerPage}
-          </Link>
-        )}
-        <Button
-          variant="secondary"
-          className="ms-auto border-danger/40 text-danger hover:bg-danger-soft"
-          disabled={busy}
-          onClick={async () => {
-            if (!(await confirm({ title: t.deletePermanently, body: f('deletePermanentlyConfirm', { n: r.signupCount }), confirmLabel: t.yesDelete, danger: true }))) return;
-            try {
-              await api.admin.deleteBoard(r.slug);
-              toast(t.deletedToast);
-              onChanged();
-            } catch {
-              toast(t.error, 'error');
-            }
-          }}
-        >
-          <Trash2 className="size-4" aria-hidden />
-          {t.deletePermanently}
-        </Button>
-      </div>
-
-      {editingBoard && (
-        <EditBoardDialog
-          r={r}
-          onClose={() => setEditingBoard(false)}
-          onSaved={() => {
-            setEditingBoard(false);
-            onChanged();
-          }}
-        />
-      )}
-
-      <Dialog open={declining} onClose={() => setDeclining(false)} title={t.declineTitle}>
-        <form
-          className="space-y-5"
-          onSubmit={async (e) => {
-            e.preventDefault();
-            setDeclining(false);
-            await review('declined', note, t.declinedToast);
-          }}
-        >
-          <Field id={`note-${r.slug}`} label={t.declineNote} hint={t.declineNoteHint} optional>
-            <TextArea id={`note-${r.slug}`} value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} />
-          </Field>
-          <div className="flex flex-wrap justify-end gap-2">
-            <Button variant="secondary" onClick={() => setDeclining(false)}>
-              {t.cancel}
+            {r.status === 'pending' && (
+              <Button variant="secondary" disabled={busy} onClick={() => setDeclining(true)}>
+                <X className="size-4" aria-hidden />
+                {t.decline}
+              </Button>
+            )}
+            {r.status === 'declined' && (
+              <Button variant="ghost" disabled={busy} onClick={() => review('pending', r.reviewNote, t.movedToast)}>
+                <Undo2 className="size-4" aria-hidden />
+                {t.moveToPending}
+              </Button>
+            )}
+            {r.status === 'approved' && (
+              <Button
+                variant="secondary"
+                disabled={busy}
+                onClick={async () => {
+                  if (!(await confirm({ title: t.takeOffline, body: t.takeOfflineConfirm, confirmLabel: t.takeOffline }))) return;
+                  await review('offline', r.reviewNote, t.offlineToast);
+                }}
+              >
+                <EyeOff className="size-4" aria-hidden />
+                {t.takeOffline}
+              </Button>
+            )}
+            {r.status === 'approved' && (
+              <Link to={`/b/${r.slug}`} className={buttonClass('ghost', 'md')}>
+                <ExternalLink className="size-4" aria-hidden />
+                {t.viewBoard}
+              </Link>
+            )}
+            <Button variant="secondary" disabled={busy} onClick={() => setEditingBoard(true)}>
+              <Pencil className="size-4" aria-hidden />
+              {t.editRequest}
             </Button>
-            <Button type="submit" variant="danger">
-              {t.decline}
+            {r.manageToken && (
+              <Link to={`/m/${r.manageToken}`} className={buttonClass('ghost', 'md')}>
+                {t.organizerPage}
+              </Link>
+            )}
+            <Button
+              variant="secondary"
+              className="ms-auto border-danger/40 text-danger hover:bg-danger-soft"
+              disabled={busy}
+              onClick={async () => {
+                if (!(await confirm({ title: t.deletePermanently, body: f('deletePermanentlyConfirm', { n: r.signupCount }), confirmLabel: t.yesDelete, danger: true }))) return;
+                try {
+                  await api.admin.deleteBoard(r.slug);
+                  toast(t.deletedToast);
+                  onChanged();
+                } catch {
+                  toast(t.error, 'error');
+                }
+              }}
+            >
+              <Trash2 className="size-4" aria-hidden />
+              {t.deletePermanently}
             </Button>
           </div>
-        </form>
-      </Dialog>
+
+          {editingBoard && (
+            <EditBoardDialog
+              r={r}
+              onClose={() => setEditingBoard(false)}
+              onSaved={() => {
+                setEditingBoard(false);
+                onChanged();
+              }}
+            />
+          )}
+
+          <Dialog open={declining} onClose={() => setDeclining(false)} title={t.declineTitle}>
+            <form
+              className="space-y-5"
+              onSubmit={async (e) => {
+                e.preventDefault();
+                setDeclining(false);
+                await review('declined', note, t.declinedToast);
+              }}
+            >
+              <Field id={`note-${r.slug}`} label={t.declineNote} hint={t.declineNoteHint} optional>
+                <TextArea id={`note-${r.slug}`} value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} />
+              </Field>
+              <div className="flex flex-wrap justify-end gap-2">
+                <Button variant="secondary" onClick={() => setDeclining(false)}>
+                  {t.cancel}
+                </Button>
+                <Button type="submit" variant="danger">
+                  {t.decline}
+                </Button>
+              </div>
+            </form>
+          </Dialog>
+        </div>
+      )}
     </Card>
   );
 }
