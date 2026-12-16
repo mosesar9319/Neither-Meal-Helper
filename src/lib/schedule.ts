@@ -144,3 +144,8 @@ export const SLOT_ORDER: Record<MealSlot, number> = { breakfast: 0, lunch: 1, di
 export function sortSlots(slots: MealSlot[]): MealSlot[] {
   return [...new Set(slots)].sort((a, b) => SLOT_ORDER[a] - SLOT_ORDER[b]);
 }
+
+/** A board is finished once its last day has passed (owner's request): it gets a "finished" sign and takes no new cooks. */
+export function boardFinished(board: { endDate: string }, today: string): boolean {
+  return board.endDate < today;
+}

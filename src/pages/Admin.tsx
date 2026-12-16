@@ -25,11 +25,11 @@ import {
 import { ApiError, api } from '../lib/api';
 import { addDays, diffDays, formatDate, formatRange, todayISO } from '../lib/dates';
 import { SLOT_LABELS, useI18n } from '../lib/i18n';
-import { computeBlockedDates, computeDays } from '../lib/schedule';
+import { boardFinished, computeBlockedDates, computeDays } from '../lib/schedule';
 import { planShift } from '../lib/shift';
 import type { AdminEntry, AdminMeal, AdminRequest, BoardInput, BoardStatus, MealSlot, Signup } from '../lib/types';
 
-type Tab = BoardStatus | 'meals' | 'admins';
+type Tab = 'boards' | 'meals' | 'admins';
 
 // ---------------------------------------------------------------- edit everything on a request (admins)
 
@@ -475,7 +475,8 @@ function CookContact({ s }: { s: Signup }) {
 function SignupsSection({ r, onChanged }: { r: AdminRequest; onChanged: () => void }) {
   const { t, f, lang } = useI18n();
   const toast = useToast();
-  const [open, setOpen] = useState(false);
+  // Opening a family shows its whole week straight away (owner's request).
+  const [open, setOpen] = useState(true);
   const [list, setList] = useState<Signup[] | null>(null);
 
   const load = useCallback(async () => {
@@ -559,6 +560,7 @@ function RequestCard({ r, onChanged }: { r: AdminRequest; onChanged: () => void 
   const [declining, setDeclining] = useState(false);
   const [editingBoard, setEditingBoard] = useState(false);
   const [note, setNote] = useState(r.reviewNote);
+  const [open, setOpen] = useState(false);
   const days = computeDays(r);
   const openDays = days.filter((d) => !r.blockedDates.includes(d.date)).length;
 
@@ -578,194 +580,214 @@ function RequestCard({ r, onChanged }: { r: AdminRequest; onChanged: () => void 
   };
 
   return (
-    <Card as="li" className="space-y-4 p-5 sm:p-6">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
+    <Card as="li" className="overflow-hidden">
+      {/* Closed, a board is just the family's name (owner's request); tap to see everything. */}
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen((o) => !o)}
+        className="flex w-full items-center justify-between gap-3 px-5 py-4 text-start hover:bg-surface-2/50 sm:px-6"
+      >
+        <span className="min-w-0 space-y-1">
+          <span className="block text-xl font-bold">{f('familyLabel', { name: r.familyName })}</span>
+          <span className="flex flex-wrap items-center gap-2 text-sm text-muted">
+            {formatRange(r.startDate, r.endDate, lang)}
+            {r.status === 'approved' && boardFinished(r, todayISO()) && <Badge tone="neutral">{t.finishedBadge}</Badge>}
+            {r.status === 'approved' && <Badge tone="accent">{f('signupCount', { n: r.signupCount })}</Badge>}
+          </span>
+        </span>
+        <ChevronDown className={cx('size-5 shrink-0 text-muted transition-transform', open && 'rotate-180')} aria-hidden />
+      </button>
+
+      {open && (
+        <div className="space-y-4 border-t border-line px-5 pb-5 pt-4 sm:px-6 sm:pb-6">
           <h3 className="text-2xl font-bold">{f('boardFor', { name: r.familyName })}</h3>
-          <p className="mt-1 text-sm text-muted">
+          <p className="-mt-3 text-sm text-muted">
             {f('sentOn', { date: formatDate(r.createdAt.slice(0, 10), lang) })}
             {r.reviewedBy && ` · ${f('reviewedBy', { email: r.reviewedBy })}`}
           </p>
-        </div>
-        {r.status === 'approved' && <Badge tone="accent">{f('signupCount', { n: r.signupCount })}</Badge>}
-      </div>
 
-      <p className="text-[15px]">
-        <strong className="font-medium">{formatRange(r.startDate, r.endDate, lang)}</strong> · {openDays} {t.days} ·{' '}
-        {r.slots.map((s) => SLOT_LABELS[lang][s]).join(', ')}
-        {r.perSlot > 1 && ` × ${r.perSlot}`}
-      </p>
+          <p className="text-[15px]">
+            <strong className="font-medium">{formatRange(r.startDate, r.endDate, lang)}</strong> · {openDays} {t.days} ·{' '}
+            {r.slots.map((s) => SLOT_LABELS[lang][s]).join(', ')}
+            {r.perSlot > 1 && ` × ${r.perSlot}`}
+          </p>
 
-      <BoardSummary board={r} />
+          <BoardSummary board={r} />
 
-      <dl className="grid gap-x-6 gap-y-2 rounded-2xl bg-surface-2/70 p-4 text-[15px] sm:grid-cols-2">
-        <div>
-          <dt className="text-xs text-muted">{t.organizer}</dt>
-          <dd>
-            {r.details.organizerName || t.none}
-            {r.private.organizerEmail && (
-              <>
-                {' · '}
-                <a href={`mailto:${r.private.organizerEmail}`} className="underline underline-offset-4">
-                  {r.private.organizerEmail}
-                </a>
-              </>
+          <dl className="grid gap-x-6 gap-y-2 rounded-2xl bg-surface-2/70 p-4 text-[15px] sm:grid-cols-2">
+            <div>
+              <dt className="text-xs text-muted">{t.organizer}</dt>
+              <dd>
+                {r.details.organizerName || t.none}
+                {r.private.organizerEmail && (
+                  <>
+                    {' · '}
+                    <a href={`mailto:${r.private.organizerEmail}`} className="underline underline-offset-4">
+                      {r.private.organizerEmail}
+                    </a>
+                  </>
+                )}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-xs text-muted">{t.contactPhone}</dt>
+              <dd>
+                {r.private.phone ? (
+                  <a href={`tel:${r.private.phone}`} dir="ltr" className="inline-flex items-center gap-1 underline underline-offset-4">
+                    <Phone className="size-3.5" aria-hidden />
+                    {r.private.phone}
+                  </a>
+                ) : (
+                  t.none
+                )}
+              </dd>
+            </div>
+            <div className="sm:col-span-2">
+              <dt className="text-xs text-muted">{t.address}</dt>
+              <dd>{r.private.address || t.none}</dd>
+              {r.private.instructions && <dd className="mt-1 text-sm whitespace-pre-line text-muted">{r.private.instructions}</dd>}
+            </div>
+          </dl>
+
+          {(r.status === 'approved' || r.status === 'offline' || r.signupCount > 0) && <SignupsSection r={r} onChanged={onChanged} />}
+
+          {r.reviewNote && r.status !== 'approved' && (
+            <p className="rounded-2xl bg-warn-soft px-4 py-3 text-sm text-warn">
+              <strong className="font-semibold">{t.adminNote}: </strong>
+              {r.reviewNote}
+            </p>
+          )}
+
+          <div className="flex flex-wrap items-center gap-2 border-t border-line pt-4">
+            {(r.status === 'pending' || r.status === 'declined') && (
+              <Button disabled={busy} onClick={() => review('approved', '', t.approvedToast)}>
+                <Check className="size-4" aria-hidden />
+                {t.approve}
+              </Button>
             )}
-          </dd>
-        </div>
-        <div>
-          <dt className="text-xs text-muted">{t.contactPhone}</dt>
-          <dd>
-            {r.private.phone ? (
-              <a href={`tel:${r.private.phone}`} dir="ltr" className="inline-flex items-center gap-1 underline underline-offset-4">
-                <Phone className="size-3.5" aria-hidden />
-                {r.private.phone}
-              </a>
-            ) : (
-              t.none
+            {r.status === 'offline' && (
+              <Button disabled={busy} onClick={() => review('approved', '', t.backOnlineToast)}>
+                <RotateCcw className="size-4" aria-hidden />
+                {t.putBackOnline}
+              </Button>
             )}
-          </dd>
-        </div>
-        <div className="sm:col-span-2">
-          <dt className="text-xs text-muted">{t.address}</dt>
-          <dd>{r.private.address || t.none}</dd>
-          {r.private.instructions && <dd className="mt-1 text-sm whitespace-pre-line text-muted">{r.private.instructions}</dd>}
-        </div>
-      </dl>
-
-      {(r.status === 'approved' || r.status === 'offline' || r.signupCount > 0) && <SignupsSection r={r} onChanged={onChanged} />}
-
-      {r.reviewNote && r.status !== 'approved' && (
-        <p className="rounded-2xl bg-warn-soft px-4 py-3 text-sm text-warn">
-          <strong className="font-semibold">{t.adminNote}: </strong>
-          {r.reviewNote}
-        </p>
-      )}
-
-      <div className="flex flex-wrap items-center gap-2 border-t border-line pt-4">
-        {(r.status === 'pending' || r.status === 'declined') && (
-          <Button disabled={busy} onClick={() => review('approved', '', t.approvedToast)}>
-            <Check className="size-4" aria-hidden />
-            {t.approve}
-          </Button>
-        )}
-        {r.status === 'offline' && (
-          <Button disabled={busy} onClick={() => review('approved', '', t.backOnlineToast)}>
-            <RotateCcw className="size-4" aria-hidden />
-            {t.putBackOnline}
-          </Button>
-        )}
-        {r.status === 'pending' && (
-          <Button variant="secondary" disabled={busy} onClick={() => setDeclining(true)}>
-            <X className="size-4" aria-hidden />
-            {t.decline}
-          </Button>
-        )}
-        {r.status === 'declined' && (
-          <Button variant="ghost" disabled={busy} onClick={() => review('pending', r.reviewNote, t.movedToast)}>
-            <Undo2 className="size-4" aria-hidden />
-            {t.moveToPending}
-          </Button>
-        )}
-        {r.status === 'approved' && (
-          <Button
-            variant="secondary"
-            disabled={busy}
-            onClick={async () => {
-              if (!(await confirm({ title: t.takeOffline, body: t.takeOfflineConfirm, confirmLabel: t.takeOffline }))) return;
-              await review('offline', r.reviewNote, t.offlineToast);
-            }}
-          >
-            <EyeOff className="size-4" aria-hidden />
-            {t.takeOffline}
-          </Button>
-        )}
-        {r.status === 'approved' && (
-          <Link to={`/b/${r.slug}`} className={buttonClass('ghost', 'md')}>
-            <ExternalLink className="size-4" aria-hidden />
-            {t.viewBoard}
-          </Link>
-        )}
-        <Button variant="secondary" disabled={busy} onClick={() => setEditingBoard(true)}>
-          <Pencil className="size-4" aria-hidden />
-          {t.editRequest}
-        </Button>
-        {r.manageToken && (
-          <Link to={`/m/${r.manageToken}`} className={buttonClass('ghost', 'md')}>
-            {t.organizerPage}
-          </Link>
-        )}
-        <Button
-          variant="secondary"
-          className="ms-auto border-danger/40 text-danger hover:bg-danger-soft"
-          disabled={busy}
-          onClick={async () => {
-            if (!(await confirm({ title: t.deletePermanently, body: f('deletePermanentlyConfirm', { n: r.signupCount }), confirmLabel: t.yesDelete, danger: true }))) return;
-            try {
-              await api.admin.deleteBoard(r.slug);
-              toast(t.deletedToast);
-              onChanged();
-            } catch {
-              toast(t.error, 'error');
-            }
-          }}
-        >
-          <Trash2 className="size-4" aria-hidden />
-          {t.deletePermanently}
-        </Button>
-      </div>
-
-      {editingBoard && (
-        <EditBoardDialog
-          r={r}
-          onClose={() => setEditingBoard(false)}
-          onSaved={() => {
-            setEditingBoard(false);
-            onChanged();
-          }}
-        />
-      )}
-
-      <Dialog open={declining} onClose={() => setDeclining(false)} title={t.declineTitle}>
-        <form
-          className="space-y-5"
-          onSubmit={async (e) => {
-            e.preventDefault();
-            setDeclining(false);
-            await review('declined', note, t.declinedToast);
-          }}
-        >
-          <Field id={`note-${r.slug}`} label={t.declineNote} hint={t.declineNoteHint} optional>
-            <TextArea id={`note-${r.slug}`} value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} />
-          </Field>
-          <div className="flex flex-wrap justify-end gap-2">
-            <Button variant="secondary" onClick={() => setDeclining(false)}>
-              {t.cancel}
+            {r.status === 'pending' && (
+              <Button variant="secondary" disabled={busy} onClick={() => setDeclining(true)}>
+                <X className="size-4" aria-hidden />
+                {t.decline}
+              </Button>
+            )}
+            {r.status === 'declined' && (
+              <Button variant="ghost" disabled={busy} onClick={() => review('pending', r.reviewNote, t.movedToast)}>
+                <Undo2 className="size-4" aria-hidden />
+                {t.moveToPending}
+              </Button>
+            )}
+            {r.status === 'approved' && (
+              <Button
+                variant="secondary"
+                disabled={busy}
+                onClick={async () => {
+                  if (!(await confirm({ title: t.takeOffline, body: t.takeOfflineConfirm, confirmLabel: t.takeOffline }))) return;
+                  await review('offline', r.reviewNote, t.offlineToast);
+                }}
+              >
+                <EyeOff className="size-4" aria-hidden />
+                {t.takeOffline}
+              </Button>
+            )}
+            {r.status === 'approved' && (
+              <Link to={`/b/${r.slug}`} className={buttonClass('ghost', 'md')}>
+                <ExternalLink className="size-4" aria-hidden />
+                {t.viewBoard}
+              </Link>
+            )}
+            <Button variant="secondary" disabled={busy} onClick={() => setEditingBoard(true)}>
+              <Pencil className="size-4" aria-hidden />
+              {t.editRequest}
             </Button>
-            <Button type="submit" variant="danger">
-              {t.decline}
+            {r.manageToken && (
+              <Link to={`/m/${r.manageToken}`} className={buttonClass('ghost', 'md')}>
+                {t.organizerPage}
+              </Link>
+            )}
+            <Button
+              variant="secondary"
+              className="ms-auto border-danger/40 text-danger hover:bg-danger-soft"
+              disabled={busy}
+              onClick={async () => {
+                if (!(await confirm({ title: t.deletePermanently, body: f('deletePermanentlyConfirm', { n: r.signupCount }), confirmLabel: t.yesDelete, danger: true }))) return;
+                try {
+                  await api.admin.deleteBoard(r.slug);
+                  toast(t.deletedToast);
+                  onChanged();
+                } catch {
+                  toast(t.error, 'error');
+                }
+              }}
+            >
+              <Trash2 className="size-4" aria-hidden />
+              {t.deletePermanently}
             </Button>
           </div>
-        </form>
-      </Dialog>
+
+          {editingBoard && (
+            <EditBoardDialog
+              r={r}
+              onClose={() => setEditingBoard(false)}
+              onSaved={() => {
+                setEditingBoard(false);
+                onChanged();
+              }}
+            />
+          )}
+
+          <Dialog open={declining} onClose={() => setDeclining(false)} title={t.declineTitle}>
+            <form
+              className="space-y-5"
+              onSubmit={async (e) => {
+                e.preventDefault();
+                setDeclining(false);
+                await review('declined', note, t.declinedToast);
+              }}
+            >
+              <Field id={`note-${r.slug}`} label={t.declineNote} hint={t.declineNoteHint} optional>
+                <TextArea id={`note-${r.slug}`} value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} />
+              </Field>
+              <div className="flex flex-wrap justify-end gap-2">
+                <Button variant="secondary" onClick={() => setDeclining(false)}>
+                  {t.cancel}
+                </Button>
+                <Button type="submit" variant="danger">
+                  {t.decline}
+                </Button>
+              </div>
+            </form>
+          </Dialog>
+        </div>
+      )}
     </Card>
   );
 }
 
-function RequestList({ status, onCount }: { status: BoardStatus; onCount: (n: number) => void }) {
+function RequestList({ status, onCount, finished }: { status: BoardStatus; onCount: (n: number) => void; finished?: boolean }) {
   const { t } = useI18n();
   const [list, setList] = useState<AdminRequest[] | null>(null);
   const [error, setError] = useState(false);
   const load = useCallback(async () => {
     try {
-      const rows = await api.admin.listRequests(status);
+      const today = todayISO();
+      const all = await api.admin.listRequests(status);
+      // Approved boards split into "active" and "finished" (last day passed) by date alone.
+      const rows = finished === undefined ? all : all.filter((r) => boardFinished(r, today) === finished);
       setList(rows);
       onCount(rows.length);
       setError(false);
     } catch {
       setError(true);
     }
-  }, [status, onCount]);
+  }, [status, onCount, finished]);
   useEffect(() => {
     setList(null);
     load();
@@ -783,13 +805,148 @@ function RequestList({ status, onCount }: { status: BoardStatus; onCount: (n: nu
   );
 }
 
-// ---------------------------------------------------------------- all meals, in date order (admins)
+// ---------------------------------------------------------------- boards: pending / active / declined and offline
+
+type BoardFilter = 'pending' | 'approved' | 'finished' | 'archive';
+
+function Boards({ pendingCount, onPendingCount }: { pendingCount: number | null; onPendingCount: (n: number) => void }) {
+  const { t } = useI18n();
+  // Open on the waiting requests when there are any, otherwise on the active boards.
+  const [filter, setFilter] = useState<BoardFilter | null>(null);
+  const shown: BoardFilter = filter ?? (pendingCount ? 'pending' : 'approved');
+  const noop = useCallback(() => {}, []);
+  const filters: { id: BoardFilter; label: string; badge?: number | null }[] = [
+    { id: 'pending', label: t.tabPending, badge: pendingCount },
+    { id: 'approved', label: t.filterActive },
+    { id: 'finished', label: t.filterFinished },
+    { id: 'archive', label: t.filterArchive },
+  ];
+  return (
+    <div className="space-y-5">
+      <div role="radiogroup" aria-label={t.tabBoards} className="flex flex-wrap gap-2">
+        {filters.map((x) => (
+          <button
+            key={x.id}
+            type="button"
+            role="radio"
+            aria-checked={shown === x.id}
+            onClick={() => setFilter(x.id)}
+            className={cx(
+              'inline-flex h-9 items-center gap-1.5 rounded-full border px-3.5 text-sm font-medium transition-colors',
+              shown === x.id ? 'border-primary bg-primary-soft text-primary' : 'border-line bg-surface text-muted hover:bg-surface-2 hover:text-ink',
+            )}
+          >
+            {x.label}
+            {!!x.badge && <span className="rounded-full bg-primary px-1.5 text-xs text-primary-ink">{x.badge}</span>}
+          </button>
+        ))}
+      </div>
+      {shown === 'archive' ? (
+        <div className="space-y-8">
+          <section className="space-y-3">
+            <h2 className="text-xl font-bold">{t.tabDeclined}</h2>
+            <RequestList status="declined" onCount={noop} />
+          </section>
+          <section className="space-y-3">
+            <h2 className="text-xl font-bold">{t.tabOffline}</h2>
+            <RequestList status="offline" onCount={noop} />
+          </section>
+        </div>
+      ) : shown === 'pending' ? (
+        <RequestList key="pending" status="pending" onCount={onPendingCount} />
+      ) : (
+        <RequestList key={shown} status="approved" finished={shown === 'finished'} onCount={noop} />
+      )}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- all meals, family by family (admins)
+
+/** One family's week of meals: a card that opens to show its days and cooks (owner's request). */
+function FamilyMeals({ meals, open, onToggle, onChanged }: { meals: AdminMeal[]; open: boolean; onToggle: () => void; onChanged: () => void }) {
+  const { t, f, lang } = useI18n();
+  const board = meals[0].board;
+  const today = todayISO();
+  const tomorrow = addDays(today, 1);
+  const todays = meals.filter((m) => m.date === today);
+  const todaysDone = todays.filter((m) => m.remindedAt).length;
+  const byDate = new Map<string, AdminMeal[]>();
+  for (const m of meals) byDate.set(m.date, [...(byDate.get(m.date) ?? []), m]);
+  return (
+    <Card as="li" className="overflow-hidden">
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={onToggle}
+        className="flex w-full items-center justify-between gap-3 px-4 py-4 text-start hover:bg-surface-2/50 sm:px-5"
+      >
+        <span className="min-w-0 space-y-1">
+          <span className="block text-lg font-bold">{f('familyLabel', { name: board.familyName })}</span>
+          <span className="flex flex-wrap items-center gap-2 text-sm text-muted">
+            {formatRange(board.startDate, board.endDate, lang)} · {f('mealsCount', { n: meals.length })}
+            {boardFinished(board, today) && <Badge tone="neutral">{t.finishedBadge}</Badge>}
+            {todays.length > 0 && (
+              <Badge tone={todaysDone < todays.length ? 'warn' : 'accent'}>{f('todayReminded', { done: todaysDone, total: todays.length })}</Badge>
+            )}
+          </span>
+        </span>
+        <ChevronDown className={cx('size-5 shrink-0 text-muted transition-transform', open && 'rotate-180')} aria-hidden />
+      </button>
+      {open && (
+        <div className="space-y-4 border-t border-line px-4 pb-4 pt-3 sm:px-5">
+          <Link to={`/b/${board.slug}`} className={buttonClass('ghost', 'sm')}>
+            <ExternalLink className="size-4" aria-hidden />
+            {t.viewBoard}
+          </Link>
+          {[...byDate.entries()].map(([date, dayMeals]) => (
+            <section key={date} aria-label={formatDate(date, lang)}>
+              <h3 className={cx('mb-1 flex items-center gap-2 font-sans text-base font-semibold', date < today && 'text-muted')}>
+                {formatDate(date, lang)}
+                {date === today && <Badge tone="primary">{t.today}</Badge>}
+                {date === tomorrow && <Badge tone="accent">{t.tomorrow}</Badge>}
+              </h3>
+              <div className="divide-y divide-line">
+                {dayMeals.map((m) => (
+                  <div
+                    key={m.id}
+                    className={cx(
+                      'flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3',
+                      date < today && 'opacity-60',
+                      // Today's meals that nobody has reminded yet stand out.
+                      date === today && !m.remindedAt && '-mx-4 bg-warn-soft/60 px-4 sm:-mx-5 sm:px-5',
+                    )}
+                  >
+                    <div className="min-w-0 space-y-0.5">
+                      <p className="flex flex-wrap items-center gap-2">
+                        <Badge tone="neutral">{SLOT_LABELS[lang][m.slot]}</Badge>
+                        {offSchedule(m.board, m) && <Badge tone="warn">{t.outsideSchedule}</Badge>}
+                        {date === today && !m.remindedAt && <Badge tone="warn">{t.notRemindedYet}</Badge>}
+                      </p>
+                      <CookContact s={m} />
+                      {m.dish && <p className="text-sm text-muted">{m.dish}</p>}
+                      <div className="pt-1.5">
+                        <RemindedCheck s={m} onChanged={onChanged} />
+                      </div>
+                    </div>
+                    <SignupActions board={m.board} s={m} list={meals} onChanged={onChanged} />
+                  </div>
+                ))}
+              </div>
+            </section>
+          ))}
+        </div>
+      )}
+    </Card>
+  );
+}
 
 function AllMeals() {
-  const { t, f, lang } = useI18n();
+  const { t, f } = useI18n();
   const [query, setQuery] = useState('');
   const [list, setList] = useState<AdminMeal[] | null>(null);
   const [error, setError] = useState(false);
+  const [openSlugs, setOpenSlugs] = useState<Set<string>>(new Set());
   const load = useCallback(async () => {
     try {
       // Past meals stay in the list too (owner's request), faded.
@@ -804,15 +961,26 @@ function AllMeals() {
   }, [load]);
 
   const today = todayISO();
-  const tomorrow = addDays(today, 1);
   const q = query.trim().toLowerCase();
   const shown = (list ?? []).filter(
     (m) => !q || [m.board.familyName, m.name, m.phone, m.email, m.dish].some((x) => x.toLowerCase().includes(q)),
   );
-  const byDate = new Map<string, AdminMeal[]>();
-  for (const m of shown) byDate.set(m.date, [...(byDate.get(m.date) ?? []), m]);
+  // One entry per family. Families with meals still to come first (soonest first), then finished ones.
+  const families = new Map<string, AdminMeal[]>();
+  for (const m of shown) families.set(m.board.slug, [...(families.get(m.board.slug) ?? []), m]);
+  const nextMeal = (meals: AdminMeal[]) => meals.find((m) => m.date >= today)?.date ?? '9999';
+  const ordered = [...families.values()].sort(
+    (a, b) => nextMeal(a).localeCompare(nextMeal(b)) || b[0].board.startDate.localeCompare(a[0].board.startDate),
+  );
   const todays = (list ?? []).filter((m) => m.date === today);
   const todaysDone = todays.filter((m) => m.remindedAt).length;
+  const toggle = (slug: string) =>
+    setOpenSlugs((prev) => {
+      const next = new Set(prev);
+      if (next.has(slug)) next.delete(slug);
+      else next.add(slug);
+      return next;
+    });
 
   return (
     <div className="space-y-5">
@@ -821,7 +989,7 @@ function AllMeals() {
           <Search className="pointer-events-none absolute start-3.5 top-1/2 size-4 -translate-y-1/2 text-muted" aria-hidden />
           <TextInput type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t.mealsSearch} aria-label={t.mealsSearch} className="ps-10" />
         </div>
-        {list && <p className="text-sm text-muted">{f('mealsCount', { n: shown.length })}</p>}
+        {list && <p className="text-sm text-muted">{f('familiesCount', { n: ordered.length })}</p>}
         {todays.length > 0 && (
           <p className={cx('text-sm font-medium', todaysDone < todays.length ? 'text-warn' : 'text-accent')}>
             {f('todayReminded', { done: todaysDone, total: todays.length })}
@@ -833,48 +1001,16 @@ function AllMeals() {
         <p className="py-10 text-center text-danger">{t.error}</p>
       ) : !list ? (
         <LoadingState />
-      ) : shown.length === 0 ? (
+      ) : ordered.length === 0 ? (
         <Card className="p-10 text-center text-muted">{list.length ? t.noMealsMatch : t.noMeals}</Card>
       ) : (
-        [...byDate.entries()].map(([date, meals]) => (
-          <section key={date} aria-label={formatDate(date, lang)}>
-            <h2 className={cx('mb-2 flex items-center gap-2 text-lg font-bold', date < today && 'text-muted')}>
-              {formatDate(date, lang)}
-              {date === today && <Badge tone="primary">{t.today}</Badge>}
-              {date === tomorrow && <Badge tone="accent">{t.tomorrow}</Badge>}
-            </h2>
-            <Card as="div" className="divide-y divide-line px-4 sm:px-5">
-              {meals.map((m) => (
-                <div
-                  key={m.id}
-                  className={cx(
-                    'flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3',
-                    date < today && 'opacity-60',
-                    // Today's meals that nobody has reminded yet stand out.
-                    date === today && !m.remindedAt && '-mx-4 bg-warn-soft/60 px-4 sm:-mx-5 sm:px-5',
-                  )}
-                >
-                  <div className="min-w-0 space-y-0.5">
-                    <p className="flex flex-wrap items-center gap-2">
-                      <Badge tone="neutral">{SLOT_LABELS[lang][m.slot]}</Badge>
-                      <Link to={`/b/${m.board.slug}`} className="font-semibold underline-offset-4 hover:underline">
-                        {f('familyLabel', { name: m.board.familyName })}
-                      </Link>
-                      {offSchedule(m.board, m) && <Badge tone="warn">{t.outsideSchedule}</Badge>}
-                      {date === today && !m.remindedAt && <Badge tone="warn">{t.notRemindedYet}</Badge>}
-                    </p>
-                    <CookContact s={m} />
-                    {m.dish && <p className="text-sm text-muted">{m.dish}</p>}
-                    <div className="pt-1.5">
-                      <RemindedCheck s={m} onChanged={load} />
-                    </div>
-                  </div>
-                  <SignupActions board={m.board} s={m} list={(list ?? []).filter((x) => x.board.slug === m.board.slug)} onChanged={load} />
-                </div>
-              ))}
-            </Card>
-          </section>
-        ))
+        <ul className="space-y-3">
+          {ordered.map((meals) => {
+            const slug = meals[0].board.slug;
+            // While searching, matching families open by themselves.
+            return <FamilyMeals key={slug} meals={meals} open={!!q || openSlugs.has(slug)} onToggle={() => toggle(slug)} onChanged={load} />;
+          })}
+        </ul>
       )}
     </div>
   );
@@ -971,7 +1107,7 @@ export function Admin() {
   const { t, f } = useI18n();
   useTitle(t.adminTitle);
   const [state, setState] = useState<{ loading: boolean; email: string | null; isAdmin: boolean }>({ loading: true, email: null, isAdmin: false });
-  const [tab, setTab] = useState<Tab>('pending');
+  const [tab, setTab] = useState<Tab>('boards');
   const [pendingCount, setPendingCount] = useState<number | null>(null);
 
   const refresh = useCallback(async () => {
@@ -991,7 +1127,10 @@ export function Admin() {
   }, [refresh]);
 
   const onPendingCount = useCallback((n: number) => setPendingCount(n), []);
-  const onOtherCount = useCallback(() => {}, []);
+  // How many requests are waiting, for the badge on "Boards" (and to open there first).
+  useEffect(() => {
+    if (state.isAdmin) api.admin.listRequests('pending').then((r) => setPendingCount(r.length), () => setPendingCount(0));
+  }, [state.isAdmin]);
 
   if (state.loading) return <LoadingState />;
   if (!state.email) return <Navigate to="/login?next=/admin" replace />;
@@ -1016,10 +1155,7 @@ export function Admin() {
   }
 
   const tabs: { id: Tab; label: string; badge?: number | null }[] = [
-    { id: 'pending', label: t.tabPending, badge: pendingCount },
-    { id: 'approved', label: t.tabApproved },
-    { id: 'declined', label: t.tabDeclined },
-    { id: 'offline', label: t.tabOffline },
+    { id: 'boards', label: t.tabBoards, badge: pendingCount },
     { id: 'meals', label: t.tabMeals },
     { id: 'admins', label: t.tabAdmins },
   ];
@@ -1069,8 +1205,10 @@ export function Admin() {
           <Admins me={state.email} />
         ) : tab === 'meals' ? (
           <AllMeals />
+        ) : pendingCount === null ? (
+          <LoadingState />
         ) : (
-          <RequestList key={tab} status={tab} onCount={tab === 'pending' ? onPendingCount : onOtherCount} />
+          <Boards pendingCount={pendingCount} onPendingCount={onPendingCount} />
         )}
       </div>
     </Page>
