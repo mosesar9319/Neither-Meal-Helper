@@ -27,6 +27,14 @@ Live site: **https://neighborly-meal-circle.netlify.app**
   `meal_admin_remove_signup`; admin-only, not callable by visitors) is **applied live**. Tests:
   `tests/sql/admin_signups.test.sql`, `tests/localApi.test.ts`.
 
+## Every admin sees and does the same (2026-12-28)
+
+Owner: "there shouldn't be any difference between any admins".
+- Checked: every admin database function only checks "is an admin" (`meal_private.require_admin()`); none filters by which admin added or approved a family. The admin page already showed all families to every admin.
+- The one difference was "החשבון שלי" (`/me`): it listed only the families the signed-in person requested. For admins it now lists **all** families ("כל המשפחות"), with each one's status and its organizer-page link, the same for every admin. Neighbors who aren't admins still see only their own requests.
+- The only rule left: an admin can't remove themself (or the last admin), so the site can't lock itself out.
+- No database change.
+
 ## Admin page: three tabs, meals by family (2026-12-15)
 
 Owner: "too many tabs" and "show me each family individually, and if I want to go into a family, I can choose which one".
