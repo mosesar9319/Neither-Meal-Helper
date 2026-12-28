@@ -221,3 +221,27 @@ export function defaultDetails(): BoardDetails {
     manualOpen: [],
   };
 }
+
+/** Kinds of "more help" an admin can write for a family (owner's list, 2026-12-28). */
+export const HELP_KINDS = ['babysitting', 'cleaning', 'rides', 'shopping', 'school', 'other'] as const;
+export type HelpKind = (typeof HELP_KINDS)[number];
+
+/** One "more help" entry: who helps a family, which day and what hours. Admins only. */
+export interface HelpEntry {
+  id: string;
+  slug: string;
+  familyName: string;
+  startDate: string;
+  endDate: string;
+  kind: HelpKind;
+  /** The kind's name when kind is "other". */
+  label: string;
+  helperName: string;
+  helperPhone: string;
+  date: string;
+  start: string;
+  end: string;
+  note: string;
+}
+
+export type HelpInput = Pick<HelpEntry, 'slug' | 'kind' | 'label' | 'helperName' | 'helperPhone' | 'date' | 'start' | 'end' | 'note'> & { id?: string };

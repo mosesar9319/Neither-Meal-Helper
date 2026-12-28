@@ -177,7 +177,7 @@ const TIMES = Array.from({ length: (24 - 6) * 4 }, (_, i) => {
   return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 });
 
-function TimeSelect({ id, value, invalid, onChange }: { id: string; value: string; invalid?: boolean; onChange: (v: string) => void }) {
+export function TimeSelect({ id, value, invalid, onChange }: { id: string; value: string; invalid?: boolean; onChange: (v: string) => void }) {
   const { t } = useI18n();
   // Keep a saved time that isn't on the 15-minute list (e.g. 16:40) selectable.
   const options = value && !TIMES.includes(value) ? [...TIMES, value].sort() : TIMES;

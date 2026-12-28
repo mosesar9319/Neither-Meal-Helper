@@ -1,5 +1,5 @@
 import { todayISO } from '../dates';
-import type { AdminEntry, AdminRequest, Board, Manager, OrganizerPrivate, Signup, SignupInput } from '../types';
+import type { AdminEntry, AdminRequest, Board, HelpEntry, Manager, OrganizerPrivate, Signup, SignupInput } from '../types';
 import { ApiError, type Api, type SignupEdit } from './types';
 import { calendarPart, normalizeBoard, normalizeSignup, normalizeSignupEdit } from './validate';
 
@@ -27,6 +27,7 @@ interface BoardRow {
 interface Db {
   boards: BoardRow[];
   admins?: AdminEntry[];
+  help?: Omit<HelpEntry, 'familyName' | 'startDate' | 'endDate'>[];
 }
 
 /** In demo mode the visitor is treated as a signed-in admin, so the approval flow can be tried. */
@@ -437,6 +438,35 @@ export const localApi: Api = {
       if (!row) throw new ApiError('not_found');
       const cal = calendarPart(normalizeBoard(input));
       row.board = { ...row.board, startDate: cal.startDate, endDate: cal.endDate, blockedDates: cal.blockedDates, details: { ...row.board.details, ...cal.details } };
+      save(db);
+    },
+    async listHelp() {
+      const db = load();
+      return (db.help ?? [])
+        .flatMap((h) => {
+          const row = db.boards.find((b) => b.board.slug === h.slug);
+          return row ? [{ ...h, familyName: row.board.familyName, startDate: row.board.startDate, endDate: row.board.endDate }] : [];
+        })
+        .sort((a, b) => a.date.localeCompare(b.date) || a.start.localeCompare(b.start));
+    },
+    async saveHelp(input) {
+      const db = load();
+      if (!db.boards.some((b) => b.board.slug === input.slug)) throw new ApiError('not_found');
+      const helperName = input.helperName.trim();
+      const label = input.kind === 'other' ? input.label.trim() : '';
+      if (!helperName || (input.kind === 'other' && !label) || !input.date || !input.start || !input.end || input.end <= input.start)
+        throw new ApiError('invalid');
+      const entry = { ...input, id: input.id || randomSlug(), helperName, label, helperPhone: input.helperPhone.trim(), note: input.note.trim() };
+      const list = db.help ?? [];
+      if (input.id && !list.some((h) => h.id === input.id)) throw new ApiError('not_found');
+      db.help = input.id ? list.map((h) => (h.id === input.id ? entry : h)) : [...list, entry];
+      save(db);
+      return entry.id;
+    },
+    async deleteHelp(id) {
+      const db = load();
+      if (!(db.help ?? []).some((h) => h.id === id)) throw new ApiError('not_found');
+      db.help = (db.help ?? []).filter((h) => h.id !== id);
       save(db);
     },
     async listAdmins() {

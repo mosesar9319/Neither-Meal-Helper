@@ -3,6 +3,7 @@ import { Link, Navigate } from 'react-router';
 import { CalendarClock, Check, ChevronDown, EyeOff, ExternalLink, Info, LogOut, Pencil, Phone, RotateCcw, Search, Trash2, Undo2, UserMinus, UserPlus, Users, X } from 'lucide-react';
 import { FamilySection, FoodSection, PrivateSection, ScheduleSection, validateBoard, type Errors } from '../components/BoardForm';
 import { SignupFields, useSignupForm } from '../components/SignupParts';
+import { AdminHelp } from './AdminHelp';
 import { BoardSummary } from '../components/BoardView';
 import { LoadingState, Page, useTitle } from '../components/Layout';
 import {
@@ -29,7 +30,7 @@ import { boardFinished, computeBlockedDates, computeDays } from '../lib/schedule
 import { planShift } from '../lib/shift';
 import type { AdminEntry, AdminMeal, AdminRequest, BoardInput, BoardStatus, MealSlot, Signup } from '../lib/types';
 
-type Tab = 'boards' | 'meals' | 'admins';
+type Tab = 'boards' | 'meals' | 'help' | 'admins';
 
 /** Whether this admin may approve and decline requests (only the main admin, owner's request). */
 const CanApproveContext = createContext(true);
@@ -1169,6 +1170,7 @@ export function Admin() {
   const tabs: { id: Tab; label: string; badge?: number | null }[] = [
     { id: 'boards', label: t.tabBoards, badge: pendingCount },
     { id: 'meals', label: t.tabMeals },
+    { id: 'help', label: t.tabHelp },
     { id: 'admins', label: t.tabAdmins },
   ];
 
@@ -1217,6 +1219,8 @@ export function Admin() {
           <Admins me={state.email} />
         ) : tab === 'meals' ? (
           <AllMeals />
+        ) : tab === 'help' ? (
+          <AdminHelp />
         ) : pendingCount === null ? (
           <LoadingState />
         ) : (
