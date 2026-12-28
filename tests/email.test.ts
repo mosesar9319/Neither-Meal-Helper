@@ -140,3 +140,22 @@ describe('branding', () => {
     expect(btn('https://x.example', 'Go')).toContain('#7B4FB8');
   });
 });
+
+describe('text messages', () => {
+  it('turns Israeli numbers into +972 form', async () => {
+    const { toE164 } = await import('../supabase/functions/_shared/logic');
+    expect(toE164('054-653-9440')).toBe('+972546539440');
+    expect(toE164('+972 54 653 9440')).toBe('+972546539440');
+    expect(toE164('00972546539440')).toBe('+972546539440');
+    expect(toE164('12')).toBe('');
+    expect(toE164('')).toBe('');
+  });
+  it('builds a Twilio request', async () => {
+    const { twilioRequest } = await import('../supabase/functions/_shared/logic');
+    const r = twilioRequest({ accountSid: 'AC1', authToken: 'tok', from: '+15550001111', to: '+972500000000', text: 'שלום' });
+    expect(r.url).toBe('https://api.twilio.com/2010-04-01/Accounts/AC1/Messages.json');
+    expect(r.headers.Authorization).toBe(`Basic ${btoa('AC1:tok')}`);
+    expect(new URLSearchParams(r.body).get('Body')).toBe('שלום');
+    expect(new URLSearchParams(r.body).get('To')).toBe('+972500000000');
+  });
+});

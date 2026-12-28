@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, Navigate } from 'react-router';
 import { CalendarClock, Check, ChevronDown, EyeOff, ExternalLink, Info, LogOut, Pencil, Phone, RotateCcw, Search, Trash2, Undo2, UserMinus, UserPlus, Users, X } from 'lucide-react';
 import { FamilySection, FoodSection, PrivateSection, ScheduleSection, validateBoard, type Errors } from '../components/BoardForm';
 import { SignupFields, useSignupForm } from '../components/SignupParts';
+import { AdminHelp } from './AdminHelp';
 import { BoardSummary } from '../components/BoardView';
 import { LoadingState, Page, useTitle } from '../components/Layout';
 import {
@@ -29,7 +30,10 @@ import { boardFinished, computeBlockedDates, computeDays } from '../lib/schedule
 import { planShift } from '../lib/shift';
 import type { AdminEntry, AdminMeal, AdminRequest, BoardInput, BoardStatus, MealSlot, Signup } from '../lib/types';
 
-type Tab = 'boards' | 'meals' | 'admins';
+type Tab = 'boards' | 'meals' | 'help' | 'admins';
+
+/** Whether this admin may approve and decline requests (only the main admin, owner's request). */
+const CanApproveContext = createContext(true);
 
 // ---------------------------------------------------------------- edit everything on a request (admins)
 
@@ -561,6 +565,7 @@ function RequestCard({ r, onChanged }: { r: AdminRequest; onChanged: () => void 
   const [editingBoard, setEditingBoard] = useState(false);
   const [note, setNote] = useState(r.reviewNote);
   const [open, setOpen] = useState(false);
+  const canApprove = useContext(CanApproveContext);
   const days = computeDays(r);
   const openDays = days.filter((d) => !r.blockedDates.includes(d.date)).length;
 
@@ -660,19 +665,22 @@ function RequestCard({ r, onChanged }: { r: AdminRequest; onChanged: () => void 
           )}
 
           <div className="flex flex-wrap items-center gap-2 border-t border-line pt-4">
-            {(r.status === 'pending' || r.status === 'declined') && (
+            {!canApprove && (r.status === 'pending' || r.status === 'declined' || r.status === 'offline') && (
+              <p className="w-full text-sm text-muted">{t.mainAdminOnly}</p>
+            )}
+            {canApprove && (r.status === 'pending' || r.status === 'declined') && (
               <Button disabled={busy} onClick={() => review('approved', '', t.approvedToast)}>
                 <Check className="size-4" aria-hidden />
                 {t.approve}
               </Button>
             )}
-            {r.status === 'offline' && (
+            {canApprove && r.status === 'offline' && (
               <Button disabled={busy} onClick={() => review('approved', '', t.backOnlineToast)}>
                 <RotateCcw className="size-4" aria-hidden />
                 {t.putBackOnline}
               </Button>
             )}
-            {r.status === 'pending' && (
+            {canApprove && r.status === 'pending' && (
               <Button variant="secondary" disabled={busy} onClick={() => setDeclining(true)}>
                 <X className="size-4" aria-hidden />
                 {t.decline}
@@ -1040,8 +1048,13 @@ function Admins({ me }: { me: string }) {
               <span className="min-w-0 truncate" dir="ltr">
                 {a.email}
                 {a.email === me && <span className="ms-2 text-sm text-muted">({t.you})</span>}
+                {a.isMain && (
+                  <Badge tone="primary" className="ms-2">
+                    {t.mainAdmin}
+                  </Badge>
+                )}
               </span>
-              {a.email !== me && (
+              {a.email !== me && !a.isMain && (
                 <Button
                   size="sm"
                   variant="ghost"
@@ -1106,7 +1119,7 @@ function Admins({ me }: { me: string }) {
 export function Admin() {
   const { t, f } = useI18n();
   useTitle(t.adminTitle);
-  const [state, setState] = useState<{ loading: boolean; email: string | null; isAdmin: boolean }>({ loading: true, email: null, isAdmin: false });
+  const [state, setState] = useState<{ loading: boolean; email: string | null; isAdmin: boolean; canApprove?: boolean }>({ loading: true, email: null, isAdmin: false });
   const [tab, setTab] = useState<Tab>('boards');
   const [pendingCount, setPendingCount] = useState<number | null>(null);
 
@@ -1115,7 +1128,7 @@ export function Admin() {
       const email = await api.admin.session();
       if (!email) return setState({ loading: false, email: null, isAdmin: false });
       const me = await api.admin.me();
-      setState({ loading: false, email: me.email || email, isAdmin: me.isAdmin });
+      setState({ loading: false, email: me.email || email, isAdmin: me.isAdmin, canApprove: me.canApprove ?? true });
     } catch {
       setState({ loading: false, email: null, isAdmin: false });
     }
@@ -1157,6 +1170,7 @@ export function Admin() {
   const tabs: { id: Tab; label: string; badge?: number | null }[] = [
     { id: 'boards', label: t.tabBoards, badge: pendingCount },
     { id: 'meals', label: t.tabMeals },
+    { id: 'help', label: t.tabHelp },
     { id: 'admins', label: t.tabAdmins },
   ];
 
@@ -1205,10 +1219,14 @@ export function Admin() {
           <Admins me={state.email} />
         ) : tab === 'meals' ? (
           <AllMeals />
+        ) : tab === 'help' ? (
+          <AdminHelp />
         ) : pendingCount === null ? (
           <LoadingState />
         ) : (
-          <Boards pendingCount={pendingCount} onPendingCount={onPendingCount} />
+          <CanApproveContext.Provider value={state.canApprove ?? true}>
+            <Boards pendingCount={pendingCount} onPendingCount={onPendingCount} />
+          </CanApproveContext.Provider>
         )}
       </div>
     </Page>

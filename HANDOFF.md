@@ -27,6 +27,32 @@ Live site: **https://neighborly-meal-circle.netlify.app**
   `meal_admin_remove_signup`; admin-only, not callable by visitors) is **applied live**. Tests:
   `tests/sql/admin_signups.test.sql`, `tests/localApi.test.ts`.
 
+## "More help" tab: babysitting, cleaning, rides... (admins only, 2026-12-28)
+
+Owner: special help beyond meals, only in special times; admins write who helps, which day and what hours; only admins see it.
+- Table `public.meal_help` (closed to the browser): family, kind (`babysitting`, `cleaning`, `rides`, `shopping`, `school` = to and from school, `other` + a typed name), helper name, optional phone, day, start and end time, note. Deleted with the family.
+- RPCs (admins only): `meal_admin_list_help()`, `meal_admin_save_help(p)` (adds, or changes when `p.id` is set), `meal_admin_delete_help(id)`.
+- Admin page tab **עזרה נוספת** (`src/pages/AdminHelp.tsx`): "הוספת עזרה" opens a form (family = an approved board, kind chips with pictures, who, phone, day, hours as 24-hour 15-minute lists, note). Families show closed with how many times and the kinds' pictures; tapping opens the days with edit and remove. Nothing about it appears on the public family page.
+- The main admin's phone is **not** saved anywhere (owner's choice), so no texts go out; new requests reach the main admin by email.
+
+## One main admin approves requests; told by email and text (2026-12-28)
+
+Owner: "Only the main admin can approve or decline a new family's meal request", and the main admin is told by email and by text message.
+- `meal_admins.is_main` (at most one). Which admin is main is **data on the live database**, never in the repo. Set it with SQL: `update public.meal_admins set is_main = (email = '<main email>');`
+- `meal_admin_review`: approving (also putting a board back online) and declining need the main admin (`main_admin_only` error). Taking offline, editing, moving cooks, reminders, adding admins: every admin, as before. With **no** main admin set, any admin may approve (no lock-out).
+- `meal_admin_me` returns `isMain` and `canApprove`; `meal_admin_list_admins` returns `isMain` (main first). The main admin can't be removed.
+- Admin page: other admins see "רק המנהל/ת הראשי/ת מאשר/ת או דוחה בקשות" instead of the approve/decline buttons; the admins list shows a "מנהל/ת ראשי/ת" badge.
+- `meal-notify-request` emails only the main admin (all admins if none is set), and can send a text via Twilio to `MEAL_MAIN_ADMIN_PHONE` (not set: the owner said not to save the number). Texts need Supabase Edge Function secrets: `MEAL_TWILIO_ACCOUNT_SID`, `MEAL_TWILIO_AUTH_TOKEN`, `MEAL_TWILIO_FROM` (a Twilio number or sender name) and `MEAL_MAIN_ADMIN_PHONE`. Without them the text is skipped and the email still goes.
+- Demo mode: `localStorage.nmc.demoNotMain = '1'` shows the page as a non-main admin.
+
+## Every admin sees and does the same (2026-12-28)
+
+Owner: "there shouldn't be any difference between any admins".
+- Checked: every admin database function only checks "is an admin" (`meal_private.require_admin()`); none filters by which admin added or approved a family. The admin page already showed all families to every admin.
+- The one difference was "החשבון שלי" (`/me`): it listed only the families the signed-in person requested. For admins it now lists **all** families ("כל המשפחות"), with each one's status and its organizer-page link, the same for every admin. Neighbors who aren't admins still see only their own requests.
+- The only rule left: an admin can't remove themself (or the last admin), so the site can't lock itself out.
+- No database change.
+
 ## Admin page: three tabs, meals by family (2026-12-15)
 
 Owner: "too many tabs" and "show me each family individually, and if I want to go into a family, I can choose which one".

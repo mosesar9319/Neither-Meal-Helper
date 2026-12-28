@@ -7,7 +7,9 @@ import { useAccount } from '../lib/account';
 import { api } from '../lib/api';
 import { formatDate, formatRange, todayISO } from '../lib/dates';
 import { SLOT_LABELS, useI18n } from '../lib/i18n';
-import type { MyActivity } from '../lib/types';
+import type { BoardStatus, MyActivity } from '../lib/types';
+
+type BoardRow = MyActivity['boards'][number];
 
 /** "My requests and my meals" for someone signed in with Google. */
 export function MyAccount() {
@@ -17,11 +19,28 @@ export function MyAccount() {
   const [activity, setActivity] = useState<MyActivity | null>(null);
   const [error, setError] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
+  // Admins all see the same families here, whichever admin or organizer added them (owner's request).
+  const [allBoards, setAllBoards] = useState<BoardRow[] | null>(null);
 
   useEffect(() => {
     if (!user) return;
     api.admin.me().then((m) => setIsAdmin(m.isAdmin), () => setIsAdmin(false));
   }, [user]);
+
+  useEffect(() => {
+    if (!isAdmin) return;
+    const statuses: BoardStatus[] = ['pending', 'approved', 'declined', 'offline'];
+    Promise.all(statuses.map((s) => api.admin.listRequests(s)))
+      .then((lists) =>
+        setAllBoards(
+          lists
+            .flat()
+            .map((r) => ({ slug: r.slug, familyName: r.familyName, status: r.status, startDate: r.startDate, endDate: r.endDate, createdAt: r.createdAt, manageToken: r.manageToken }))
+            .sort((a, b) => b.startDate.localeCompare(a.startDate)),
+        ),
+      )
+      .catch(() => setError(true));
+  }, [isAdmin]);
 
   useEffect(() => {
     if (!user) return;
@@ -37,6 +56,7 @@ export function MyAccount() {
   const today = todayISO();
   const statusTone = { pending: 'primary', approved: 'accent', declined: 'warn', offline: 'neutral' } as const;
   const statusLabel = { pending: t.tabPending, approved: t.tabApproved, declined: t.tabDeclined, offline: t.tabOffline };
+  const boards = isAdmin && allBoards ? allBoards : activity?.boards ?? [];
 
   return (
     <Page width="md">
@@ -75,16 +95,19 @@ export function MyAccount() {
         <div className="space-y-8">
           <section>
             <div className="mb-3 flex items-center justify-between gap-3">
-              <h2 className="text-2xl font-bold">{t.myRequests}</h2>
+              <div>
+                <h2 className="text-2xl font-bold">{isAdmin ? t.allFamilies : t.myRequests}</h2>
+                {isAdmin && <p className="text-sm text-muted">{t.allFamiliesHint}</p>}
+              </div>
               <Link to="/new" className={buttonClass('secondary', 'sm')}>
                 {t.startBoard}
               </Link>
             </div>
-            {activity.boards.length === 0 ? (
+            {boards.length === 0 ? (
               <Card className="p-6 text-muted">{t.nothingYet}</Card>
             ) : (
               <ul className="space-y-2">
-                {activity.boards.map((b) => (
+                {boards.map((b) => (
                   <Card as="li" key={b.slug} className="flex flex-wrap items-center justify-between gap-3 p-4">
                     <div>
                       <p className="font-semibold">{f('boardFor', { name: b.familyName })}</p>

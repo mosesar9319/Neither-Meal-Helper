@@ -1,7 +1,7 @@
 // Deno-only helpers for the email functions: environment, Supabase client, sending.
 // Secrets are prefixed MEAL_ because this Supabase project is shared with another app.
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2';
-import { isEmail, isFromAddress, normalizeSiteUrl, resendRequest } from './logic.ts';
+import { isEmail, isFromAddress, normalizeSiteUrl, resendRequest, toE164, twilioRequest } from './logic.ts';
 
 export * from './logic.ts';
 
@@ -77,6 +77,35 @@ export async function sendEmail(to: string, subject: string, html: string, key?:
     return false;
   } catch (err) {
     console.error('email request failed', err);
+    return false;
+  }
+}
+
+/**
+ * Sends one text message through Twilio. Skipped (false) until the MEAL_TWILIO_* secrets are set.
+ * The phone numbers live in secrets, never in the code.
+ */
+export async function sendSms(to: string, text: string): Promise<boolean> {
+  const accountSid = Deno.env.get('MEAL_TWILIO_ACCOUNT_SID')?.trim();
+  const authToken = Deno.env.get('MEAL_TWILIO_AUTH_TOKEN')?.trim();
+  const from = Deno.env.get('MEAL_TWILIO_FROM')?.trim();
+  if (!accountSid || !authToken || !from) {
+    console.error('text skipped: set MEAL_TWILIO_ACCOUNT_SID, MEAL_TWILIO_AUTH_TOKEN and MEAL_TWILIO_FROM');
+    return false;
+  }
+  const phone = toE164(to);
+  if (!phone) {
+    console.error('text skipped: the phone number is not valid');
+    return false;
+  }
+  const req = twilioRequest({ accountSid, authToken, from: from.startsWith('+') || /[a-z]/i.test(from) ? from : toE164(from), to: phone, text });
+  try {
+    const res = await fetch(req.url, { method: req.method, headers: req.headers, body: req.body });
+    if (res.ok) return true;
+    console.error('text failed', res.status, await res.text());
+    return false;
+  } catch (err) {
+    console.error('text request failed', err);
     return false;
   }
 }

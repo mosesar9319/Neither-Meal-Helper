@@ -1,6 +1,8 @@
 import type {
   AccountUser,
   AdminEntry,
+  HelpEntry,
+  HelpInput,
   AdminMeal,
   AdminRequest,
   BoardInput,
@@ -60,7 +62,7 @@ export interface AdminApi {
   /** Sends a sign-in link if the email is an admin. Says nothing either way. */
   requestLink(email: string, redirectTo: string): Promise<void>;
   signOut(): Promise<void>;
-  me(): Promise<{ email: string; isAdmin: boolean }>;
+  me(): Promise<{ email: string; isAdmin: boolean; isMain?: boolean; canApprove?: boolean }>;
   listRequests(status: BoardStatus): Promise<AdminRequest[]>;
   review(slug: string, status: BoardStatus, note: string): Promise<void>;
   deleteBoard(slug: string): Promise<void>;
@@ -82,6 +84,11 @@ export interface AdminApi {
   updateSignup(id: string, edit: SignupEdit): Promise<void>;
   /** Changes a board's dates and open/closed days (only those parts of the input are used). No email is sent. */
   updateCalendar(slug: string, input: BoardInput): Promise<void>;
+  /** "More help" (babysitting, cleaning, ...) that admins write for families. Admins only. */
+  listHelp(): Promise<HelpEntry[]>;
+  /** Adds an entry, or changes it when input.id is set. Returns its id. */
+  saveHelp(input: HelpInput): Promise<string>;
+  deleteHelp(id: string): Promise<void>;
   listAdmins(): Promise<AdminEntry[]>;
   addAdmin(email: string): Promise<void>;
   removeAdmin(email: string): Promise<void>;
