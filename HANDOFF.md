@@ -27,6 +27,16 @@ Live site: **https://neighborly-meal-circle.netlify.app**
   `meal_admin_remove_signup`; admin-only, not callable by visitors) is **applied live**. Tests:
   `tests/sql/admin_signups.test.sql`, `tests/localApi.test.ts`.
 
+## One main admin approves requests; told by email and text (2026-12-28)
+
+Owner: "Only the main admin can approve or decline a new family's meal request", and the main admin is told by email and by text message.
+- `meal_admins.is_main` (at most one). Which admin is main is **data on the live database**, never in the repo. Set it with SQL: `update public.meal_admins set is_main = (email = '<main email>');`
+- `meal_admin_review`: approving (also putting a board back online) and declining need the main admin (`main_admin_only` error). Taking offline, editing, moving cooks, reminders, adding admins: every admin, as before. With **no** main admin set, any admin may approve (no lock-out).
+- `meal_admin_me` returns `isMain` and `canApprove`; `meal_admin_list_admins` returns `isMain` (main first). The main admin can't be removed.
+- Admin page: other admins see "רק המנהל/ת הראשי/ת מאשר/ת או דוחה בקשות" instead of the approve/decline buttons; the admins list shows a "מנהל/ת ראשי/ת" badge.
+- `meal-notify-request` emails only the main admin (all admins if none is set) and sends a text via Twilio to `MEAL_MAIN_ADMIN_PHONE`. Texts need Supabase Edge Function secrets: `MEAL_TWILIO_ACCOUNT_SID`, `MEAL_TWILIO_AUTH_TOKEN`, `MEAL_TWILIO_FROM` (a Twilio number or sender name) and `MEAL_MAIN_ADMIN_PHONE`. Without them the text is skipped and the email still goes.
+- Demo mode: `localStorage.nmc.demoNotMain = '1'` shows the page as a non-main admin.
+
 ## Every admin sees and does the same (2026-12-28)
 
 Owner: "there shouldn't be any difference between any admins".

@@ -60,7 +60,7 @@ export interface AdminApi {
   /** Sends a sign-in link if the email is an admin. Says nothing either way. */
   requestLink(email: string, redirectTo: string): Promise<void>;
   signOut(): Promise<void>;
-  me(): Promise<{ email: string; isAdmin: boolean }>;
+  me(): Promise<{ email: string; isAdmin: boolean; isMain?: boolean; canApprove?: boolean }>;
   listRequests(status: BoardStatus): Promise<AdminRequest[]>;
   review(slug: string, status: BoardStatus, note: string): Promise<void>;
   deleteBoard(slug: string): Promise<void>;

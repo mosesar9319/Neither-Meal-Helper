@@ -154,6 +154,8 @@ export interface AdminEntry {
   email: string;
   addedBy: string;
   createdAt: string;
+  /** The one admin who approves and declines meal requests. */
+  isMain?: boolean;
 }
 
 export interface ManageData {

@@ -1,8 +1,10 @@
-// Emails every admin about a new meal request that waits for approval.
+// Tells the main admin (email and text message) about a new meal request that waits for
+// approval; only the main admin approves (owner's request, 2026-12-28). With no main admin
+// set, every admin gets the email, as before.
 // Called by the app right after a request is sent, with the organizer's own
 // management token, so only the requester can trigger it. The request is claimed
 // (admins_notified_at) before sending and released if every send fails.
-import { admin, button, cors, esc, idempotencyKey, json, layout, pageUrl, sendEmail, siteUrl, slotLabel } from '../_shared/common.ts';
+import { admin, button, cors, esc, idempotencyKey, json, layout, pageUrl, sendEmail, sendSms, siteUrl, slotLabel } from '../_shared/common.ts';
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
@@ -33,7 +35,9 @@ Deno.serve(async (req) => {
     .maybeSingle();
   if (!board) return json({ ok: true });
 
-  const { data: admins } = await db.from('meal_admins').select('email');
+  const { data: all } = await db.from('meal_admins').select('email, is_main');
+  const main = (all ?? []).filter((a) => a.is_main);
+  const admins = main.length ? main : all ?? [];
   const organizer = board.details?.organizerName ? ` · ${board.details.organizerName}` : '';
   const html = layout(`
     <h2>בקשה חדשה ממתינה לאישור · A new meal request is waiting</h2>
@@ -43,11 +47,15 @@ Deno.serve(async (req) => {
     ${button(pageUrl(siteUrl(), '/admin'), 'לבדיקה ואישור · Review and approve')}`);
 
   // claimedAt is part of the key, so a request resubmitted after a decline notifies again.
-  const results = await Promise.all(
-    (admins ?? []).map((a) =>
-      sendEmail(a.email, `בקשה חדשה: משפחת ${board.family_name} · New meal request`, html, idempotencyKey(['meal-request', board.id, claimedAt, a.email])),
-    ),
+  const emails = admins.map((a) =>
+    sendEmail(a.email, `בקשה חדשה: משפחת ${board.family_name} · New meal request`, html, idempotencyKey(['meal-request', board.id, claimedAt, a.email])),
   );
+  // The main admin's phone is a secret (MEAL_MAIN_ADMIN_PHONE), not stored in the code.
+  const phone = Deno.env.get('MEAL_MAIN_ADMIN_PHONE');
+  const text = phone
+    ? [sendSms(phone, `שכנות למען שכנות: בקשה חדשה לארוחות למשפחת ${board.family_name} (${board.start_date} – ${board.end_date}) ממתינה לאישור שלך. ${pageUrl(siteUrl(), '/admin') ?? ''}`)]
+    : [];
+  const results = await Promise.all([...emails, ...text]);
   if (!results.some(Boolean)) {
     await db.from('meal_boards').update({ admins_notified_at: null }).eq('id', board.id).eq('admins_notified_at', claimedAt);
   }

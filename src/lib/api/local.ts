@@ -97,6 +97,14 @@ function checkSlot(row: BoardRow, input: Pick<SignupInput, 'date' | 'slot'>, ign
   if (taken >= b.perSlot) throw new ApiError('slot_full');
 }
 
+function demoNotMain(): boolean {
+  try {
+    return localStorage.getItem('nmc.demoNotMain') === '1';
+  } catch {
+    return false;
+  }
+}
+
 export const localApi: Api = {
   mode: 'local',
   emailEnabled: false,
@@ -297,7 +305,9 @@ export const localApi: Api = {
       /* demo admin can't sign out */
     },
     async me() {
-      return { email: DEMO_ADMIN, isAdmin: true };
+      // Demo: localStorage nmc.demoNotMain = '1' shows the page as an admin who isn't the main one.
+      const main = !demoNotMain();
+      return { email: DEMO_ADMIN, isAdmin: true, isMain: main, canApprove: main };
     },
     async listRequests(status) {
       return load()
@@ -431,7 +441,10 @@ export const localApi: Api = {
     },
     async listAdmins() {
       const db = load();
-      return db.admins?.length ? db.admins : [{ email: DEMO_ADMIN, addedBy: '', createdAt: now() }];
+      const list = db.admins?.length ? db.admins : [{ email: DEMO_ADMIN, addedBy: '', createdAt: now() }];
+      return demoNotMain()
+        ? [{ email: 'main-admin@example.com', addedBy: '', createdAt: now(), isMain: true }, ...list]
+        : list.map((a) => (a.email === DEMO_ADMIN ? { ...a, isMain: true } : a));
     },
     async addAdmin(email) {
       const db = load();

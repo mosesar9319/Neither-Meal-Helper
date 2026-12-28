@@ -161,3 +161,39 @@ export function resendRequest(opts: {
     body: JSON.stringify({ from: opts.from, to: [opts.to], subject: cleanSubject(opts.subject), html: opts.html }),
   };
 }
+
+/**
+ * An Israeli or international phone number in E.164 form (+972...), or '' when it can't be one.
+ * "054-653-9440" -> "+972546539440". Used for the main admin's text messages.
+ */
+export function toE164(phone: string | null | undefined, country = '972'): string {
+  const raw = (phone ?? '').trim();
+  const digits = raw.replace(/\D/g, '');
+  let out = '';
+  if (raw.startsWith('+')) out = digits;
+  else if (digits.startsWith('00')) out = digits.slice(2);
+  else if (digits.startsWith('0')) out = country + digits.slice(1);
+  else out = digits;
+  return out.length >= 10 && out.length <= 15 ? `+${out}` : '';
+}
+
+export interface TwilioRequest {
+  url: string;
+  method: 'POST';
+  headers: Record<string, string>;
+  body: string;
+}
+
+/** One SMS through Twilio's Messages API. `from` is a Twilio number or an approved sender name. */
+export function twilioRequest(opts: { accountSid: string; authToken: string; from: string; to: string; text: string }): TwilioRequest {
+  const body = new URLSearchParams({ To: opts.to, From: opts.from, Body: opts.text.slice(0, 600) });
+  return {
+    url: `https://api.twilio.com/2010-04-01/Accounts/${encodeURIComponent(opts.accountSid)}/Messages.json`,
+    method: 'POST',
+    headers: {
+      Authorization: `Basic ${btoa(`${opts.accountSid}:${opts.authToken}`)}`,
+      'Content-Type': 'application/x-www-form-urlencoded',
+    },
+    body: body.toString(),
+  };
+}
